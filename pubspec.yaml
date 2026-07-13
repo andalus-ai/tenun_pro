@@ -1,0 +1,22 @@
+name: tenun_pro
+description: "Commercial Tenun add-ons for financial and enterprise Flutter charts."
+version: 0.1.0
+homepage:
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tenun:
+    path: ../tenun
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
