@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/line/simple_line_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleStreamgraphValueFormatter = String Function(double value);
 typedef SimpleStreamgraphShareFormatter = String Function(double share);
@@ -158,12 +158,12 @@ class SimpleStreamgraphChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedPalette = _resolvePalette(
           colorScheme,
@@ -806,7 +806,7 @@ class _SimpleStreamgraphPainter extends CustomPainter {
         canvas,
         name,
         Rect.fromLTWH(dx + 12, y, width, 16),
-        labelStyle.copyWith(color: color, fontWeight: FontWeight.w700),
+        labelStyle.copyWith(color: color, fontWeight: TenunFontWeight.w700),
       );
       dx += width + 18;
       if (dx > geometry.plot.right - 32) {
@@ -1219,7 +1219,7 @@ class _DefaultStreamgraphTooltip extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: TenunFontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 for (final item in items.take(5))
@@ -1248,7 +1248,9 @@ class _DefaultStreamgraphTooltip extends StatelessWidget {
                           mode == SimpleStreamgraphMode.percent
                               ? shareFormatter(item.share)
                               : valueFormatter(item.value),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontWeight: TenunFontWeight.w700,
+                          ),
                         ),
                       ],
                     ),

@@ -1,5 +1,5 @@
-import 'package:tenun/core/chart_registry.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_registry.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import '../../charts/business_ai_ml/ai_ml.dart' as ai_ml;
 

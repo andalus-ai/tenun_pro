@@ -1,5 +1,5 @@
-import 'package:tenun/core/chart_registry.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_registry.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import '../../charts/advanced_cartesian/line_area/line_area_variants.dart'
     as line;

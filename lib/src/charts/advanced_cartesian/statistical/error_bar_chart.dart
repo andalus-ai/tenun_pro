@@ -1,19 +1,19 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_processor.dart';
-import 'package:tenun/core/chart_data_signature.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/json_value.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_processor.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/json_value.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
 
 List<String> _stringValues(Object? raw) =>
     JsonValue.stringList(raw) ?? const <String>[];
@@ -267,7 +267,7 @@ class _ErrorBarState extends State<ErrorBarChartWidget>
                   _hovCat < cfg.categories.length
                       ? cfg.categories[_hovCat]
                       : '',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 ...cfg.errorData.asMap().entries.map((e) {
                   if (_hovCat >= e.value.length) return const SizedBox();

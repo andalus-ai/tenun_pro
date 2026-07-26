@@ -23,13 +23,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/chart_data_processor.dart';
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_data_processor.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
 
 import 'flow_json.dart';
 
@@ -391,7 +391,7 @@ class _WaterfallState extends State<WaterfallChartWidget>
               children: [
                 Text(
                   c.item.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 Text('$sign${c.item.value.toStringAsFixed(0)}'),
                 Text('Running total: ${c.top.toStringAsFixed(0)}'),

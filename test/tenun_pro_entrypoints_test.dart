@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tenun/tenun.dart';
 import 'package:tenun_pro/tenun_pro_advanced_cartesian.dart' as cartesian;
 import 'package:tenun_pro/tenun_pro_advanced_pie_radial.dart' as pie_radial;
 import 'package:tenun_pro/tenun_pro_advanced_simple.dart' as simple;
@@ -160,9 +161,9 @@ void main() {
     const smallPanel = simple.SimpleSmallMultiplePanel(
       label: 'North',
       series: [
-        simple.SimpleTrendSeries(
+        SimpleTrendSeries(
           name: 'Revenue',
-          points: [simple.SimpleTrendPoint(label: 'Jan', value: 42)],
+          points: [SimpleTrendPoint(label: 'Jan', value: 42)],
         ),
       ],
     );
@@ -218,7 +219,7 @@ void main() {
     expect(ternaryShare.a, .4);
     expect(timeline.title, 'Discovery');
     expect(point.weight, 1);
-    expect(simple.SimpleBarChartStyle.elegant.name, 'elegant');
+    expect(SimpleBarChartStyle.elegant.name, 'elegant');
   });
 
   test('financial entrypoint exposes and registers financial charts only', () {

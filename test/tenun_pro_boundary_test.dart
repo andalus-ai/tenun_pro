@@ -185,7 +185,7 @@ void main() {
   test('release readiness audit flags legacy chart exports in pro barrels', () {
     final audit = auditTenunProReleaseReadiness(
       proPublicExportPaths: const [
-        'package:tenun/tenun_core.dart',
+        'package:tenun_core/tenun_core.dart',
         'package:tenun/charts/rose/simple_rose_chart.dart',
         'advanced_simple/geometry/simple_rose_chart.dart',
       ],

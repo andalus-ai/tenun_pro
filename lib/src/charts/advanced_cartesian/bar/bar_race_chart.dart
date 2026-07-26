@@ -634,7 +634,7 @@ class _BarRacePainter extends ChartPainterBase {
       theme.typography.titleStyle.copyWith(
         color: theme.titleColor.withValues(alpha: 0.06),
         fontSize: 56,
-        fontWeight: FontWeight.w900,
+        fontWeight: TenunFontWeight.w900,
       ),
     );
     wm.paint(
@@ -676,7 +676,7 @@ class _BarRacePainter extends ChartPainterBase {
         theme.typography.axisLabelStyle.copyWith(
           color: theme.titleColor,
           fontSize: 10.5,
-          fontWeight: FontWeight.w600,
+          fontWeight: TenunFontWeight.w600,
         ),
         maxWidth: labelTextW - 8,
         align: TextAlign.right,
@@ -702,7 +702,7 @@ class _BarRacePainter extends ChartPainterBase {
         theme.typography.axisLabelStyle.copyWith(
           color: color,
           fontSize: 10,
-          fontWeight: FontWeight.w600,
+          fontWeight: TenunFontWeight.w600,
         ),
       );
       vtp.paint(
@@ -781,7 +781,7 @@ class _BarRacePainter extends ChartPainterBase {
       theme.typography.axisLabelStyle.copyWith(
         color: _safeColor(marker.borderColor, fallbackColor),
         fontSize: contentRect.height * 0.52,
-        fontWeight: FontWeight.w800,
+        fontWeight: TenunFontWeight.w800,
       ),
       maxWidth: contentRect.width,
       align: TextAlign.center,

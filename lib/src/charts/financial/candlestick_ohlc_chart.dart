@@ -17,13 +17,13 @@ library;
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_processor.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/data_sampler.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_processor.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/data_sampler.dart';
 
 import 'financial_json.dart';
 
@@ -416,7 +416,7 @@ class _CandleState extends State<CandlestickChartWidget>
               children: [
                 Text(
                   b.date,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 Text(
                   'O: ${b.open.toStringAsFixed(2)}   H: ${b.high.toStringAsFixed(2)}',

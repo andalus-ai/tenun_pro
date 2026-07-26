@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 import '../../enterprise_analytics/core/simple_bubble_matrix_chart.dart';
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:tenun/core/chart_controller.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/base_config.dart';
+import 'package:tenun_core/core/chart_controller.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/base_config.dart';
 import '../business_ai_ml_json.dart';
 import 'confusion_matrix_chart.dart';
 

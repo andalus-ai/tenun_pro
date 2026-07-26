@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 import 'package:tenun/charts/common/simple_chart_reference_line.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleQuadrantValueFormatter = String Function(double value);
 typedef SimpleQuadrantPointTapCallback =
@@ -212,12 +212,12 @@ class SimpleQuadrantChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedPalette = _resolvePalette(visuals.palette);
         final resolvedQuadrantColors =
@@ -925,7 +925,7 @@ class _SimpleQuadrantPainter extends CustomPainter {
     ];
     final style = valueStyle.copyWith(
       color: valueStyle.color?.withValues(alpha: 0.62),
-      fontWeight: FontWeight.w800,
+      fontWeight: TenunFontWeight.w800,
     );
     for (final entry in entries) {
       final label = entry.$1;
@@ -983,7 +983,7 @@ class _SimpleQuadrantPainter extends CustomPainter {
         _paintText(
           canvas,
           point.label,
-          labelStyle.copyWith(color: color, fontWeight: FontWeight.w700),
+          labelStyle.copyWith(color: color, fontWeight: TenunFontWeight.w700),
           Offset(center.dx + radius + 4, center.dy),
           TextAlign.left,
           82,
@@ -1565,7 +1565,7 @@ class _DefaultQuadrantTooltip extends StatelessWidget {
     );
     final valueStyle = theme.textTheme.labelSmall?.copyWith(
       color: colorScheme.onSurface,
-      fontWeight: FontWeight.w700,
+      fontWeight: TenunFontWeight.w700,
     );
 
     return Material(
@@ -1605,7 +1605,7 @@ class _DefaultQuadrantTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: TenunFontWeight.w700,
                     ),
                   ),
                 ),

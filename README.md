@@ -186,7 +186,7 @@ commercial financial or enterprise surface.
 
 ## Package Boundary
 
-Core apps can import `package:tenun/tenun_core.dart`.
+Core apps can import `package:tenun/tenun.dart`.
 Commercial apps can import `package:tenun_pro/tenun_pro.dart`, which re-exports
 the core API plus pro-only financial and enterprise APIs.
 

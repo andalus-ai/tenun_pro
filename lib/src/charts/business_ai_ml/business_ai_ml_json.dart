@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:tenun/core/chart_axis_config.dart';
-import 'package:tenun/core/chart_data_value_reader.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_series_json.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/json_value.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/series.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
-import 'package:tenun/core/xyaxis.dart';
+import 'package:tenun_core/core/chart_axis_config.dart';
+import 'package:tenun_core/core/chart_data_value_reader.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_series_json.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/json_value.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/series.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
+import 'package:tenun_core/core/xyaxis.dart';
 
 /// Shared defensive JSON reader for Business and AI/ML Pro charts.
 ///

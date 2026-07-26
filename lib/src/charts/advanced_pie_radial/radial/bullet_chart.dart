@@ -22,17 +22,17 @@ library;
 
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_data_signature.dart';
-import 'package:tenun/core/chart_cache.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_cache.dart';
 
 // ─────────────────────────────────────────────────────────
 // Data model
@@ -294,7 +294,7 @@ class _BulletState extends State<BulletChartWidget>
               children: [
                 Text(
                   item.label,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 Text('Actual:  ${item.value.toStringAsFixed(0)} ($pct%)'),
                 Text('Target:  ${item.target.toStringAsFixed(0)} ($tpct%)'),
@@ -432,7 +432,7 @@ class _BulletPainter extends ChartPainterBase {
           theme.typography.axisLabelStyle.copyWith(
             color: Colors.white,
             fontSize: 10,
-            fontWeight: FontWeight.w600,
+            fontWeight: TenunFontWeight.w600,
           ),
         );
         if (actualW > vtp.width + 6) {

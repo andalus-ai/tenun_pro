@@ -1,13 +1,13 @@
 import 'dart:ui';
 
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/json_value.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/json_value.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
 
 /// Shared defensive JSON reader for hierarchy and flow Pro charts.
 ///

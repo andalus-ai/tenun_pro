@@ -1,18 +1,18 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_signature.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_render_pipeline.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_render_pipeline.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 9. PIE SPECIAL LABEL  (custom rich label per slice rendered with Flutter)
@@ -234,7 +234,7 @@ class _PieSpecialState extends State<_PieSpecialWidget>
                                     .copyWith(
                                       color: Colors.white,
                                       fontSize: 10,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: TenunFontWeight.bold,
                                     ),
                               ),
                               if (s.subLabel != null)

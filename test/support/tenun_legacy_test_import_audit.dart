@@ -22,7 +22,7 @@ class TenunLegacyBarrelImportFile {
   };
 }
 
-/// Summarizes legacy `package:tenun/tenun.dart` usage in Tenun tests/examples.
+/// Summarizes legacy `package:tenun_core/tenun_core.dart` usage in Tenun tests/examples.
 class TenunLegacyTestImportAudit {
   const TenunLegacyTestImportAudit({
     required this.legacyBarrelFiles,

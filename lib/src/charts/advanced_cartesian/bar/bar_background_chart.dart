@@ -208,7 +208,9 @@ class _SimpleBarState extends State<_SimpleBarWidget>
                   _hovIdx < cfg.categories.length
                       ? cfg.categories[_hovIdx]
                       : '',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontWeight: (TenunFontWeight.bold as TenunFontWeight?),
+                  ),
                 ),
                 ...rows.map((r) => Text(r)),
               ],

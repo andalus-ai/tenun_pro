@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleTornadoValueFormatter = String Function(double value);
 
@@ -191,23 +191,23 @@ class SimpleTornadoChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -637,7 +637,7 @@ class _SimpleTornadoPainter extends CustomPainter {
       _paintText(
         canvas,
         valueFormatter(value),
-        valueStyle.copyWith(fontWeight: FontWeight.w500),
+        valueStyle.copyWith(fontWeight: TenunFontWeight.w500),
         Offset(x, geometry.plot.bottom + 5),
         TextAlign.center,
         58,
@@ -793,7 +793,7 @@ class _SimpleTornadoPainter extends CustomPainter {
     _paintText(
       canvas,
       label,
-      valueStyle.copyWith(fontWeight: FontWeight.w600),
+      valueStyle.copyWith(fontWeight: TenunFontWeight.w600),
       Offset(at.dx + markerSize + 5, at.dy),
       TextAlign.left,
       80,
@@ -1155,7 +1155,7 @@ class _DefaultTornadoTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: TenunFontWeight.w800,
                     ),
                   ),
                 ),
@@ -1196,7 +1196,7 @@ class _TornadoTooltipRow extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ),
           ),
         ],

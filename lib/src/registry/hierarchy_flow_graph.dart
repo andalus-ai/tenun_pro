@@ -1,5 +1,5 @@
-import 'package:tenun/core/chart_registry.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_registry.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import 'hierarchy_flow_graph/flow.dart' as flow;
 import 'hierarchy_flow_graph/graph.dart' as graph;

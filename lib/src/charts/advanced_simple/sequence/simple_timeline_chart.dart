@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleTimelineDateFormatter = String Function(DateTime date);
 typedef SimpleTimelineTapCallback =
@@ -151,23 +151,23 @@ class SimpleTimelineChart extends StatelessWidget {
             dateStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             );
         final resolvedTitleStyle =
             titleStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             );
         final resolvedDescriptionStyle =
             descriptionStyle ??
@@ -647,7 +647,10 @@ class _SimpleTimelinePainter extends CustomPainter {
         canvas,
         hit.event.tag!,
         Rect.fromLTWH(left, y, contentWidth, 14),
-        descriptionStyle.copyWith(color: color, fontWeight: FontWeight.w700),
+        descriptionStyle.copyWith(
+          color: color,
+          fontWeight: TenunFontWeight.w700,
+        ),
         align: align,
       );
     }
@@ -963,7 +966,7 @@ class _DefaultTimelineTooltip extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: TenunFontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 for (final row in rows)
@@ -977,7 +980,9 @@ class _DefaultTimelineTooltip extends StatelessWidget {
                         Flexible(
                           child: Text(
                             row.value,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              fontWeight: TenunFontWeight.w700,
+                            ),
                           ),
                         ),
                       ],

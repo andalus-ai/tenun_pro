@@ -1,4 +1,4 @@
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import 'tenun_pro_manifest.dart';
 

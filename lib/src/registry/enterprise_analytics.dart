@@ -1,5 +1,5 @@
-import 'package:tenun/core/chart_registry.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_registry.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import 'enterprise_analytics/calendar.dart' as calendar;
 import 'enterprise_analytics/common.dart' as common;

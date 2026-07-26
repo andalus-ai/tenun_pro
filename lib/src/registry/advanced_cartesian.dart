@@ -1,5 +1,5 @@
-import 'package:tenun/core/chart_registry.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_registry.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import '../charts/advanced_cartesian/bar.dart' as bar;
 import '../charts/advanced_cartesian/bubble/bubble_config.dart';

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleMilestoneDateFormatter = String Function(DateTime date);
 typedef SimpleMilestoneTapCallback =
@@ -173,23 +173,23 @@ class SimpleMilestoneChart extends StatelessWidget {
             dateStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedLabelStyle =
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             );
         final resolvedDescriptionStyle =
             descriptionStyle ??
@@ -817,7 +817,7 @@ class _SimpleMilestonePainter extends CustomPainter {
   void _drawTag(Canvas canvas, _MilestoneHit hit, Rect rect, Color color) {
     final tagStyle = descriptionStyle.copyWith(
       color: color,
-      fontWeight: FontWeight.w800,
+      fontWeight: TenunFontWeight.w800,
       fontSize: descriptionStyle.fontSize == null
           ? null
           : math.max(9, descriptionStyle.fontSize! - 1),
@@ -1335,7 +1335,7 @@ class _DefaultMilestoneTooltip extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: TenunFontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 for (final row in rows)
@@ -1349,7 +1349,9 @@ class _DefaultMilestoneTooltip extends StatelessWidget {
                         Flexible(
                           child: Text(
                             row.value,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              fontWeight: TenunFontWeight.w700,
+                            ),
                           ),
                         ),
                       ],

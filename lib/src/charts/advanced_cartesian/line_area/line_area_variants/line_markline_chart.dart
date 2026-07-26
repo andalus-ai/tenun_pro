@@ -257,7 +257,7 @@ class _LineMLPainter extends ChartPainterBase {
         theme.typography.axisLabelStyle.copyWith(
           color: mlColor,
           fontSize: 9,
-          fontWeight: FontWeight.w600,
+          fontWeight: TenunFontWeight.w600,
         ),
       );
       tp.paint(

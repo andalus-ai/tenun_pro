@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 import 'package:tenun/charts/common/simple_chart_reference_line.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleRugPlotValueFormatter = String Function(double value);
 
@@ -189,12 +189,12 @@ class SimpleRugPlotChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -724,7 +724,7 @@ class _SimpleRugPlotPainter extends CustomPainter {
       _paintText(
         canvas,
         valueFormatter(value),
-        valueStyle.copyWith(fontWeight: FontWeight.w500),
+        valueStyle.copyWith(fontWeight: TenunFontWeight.w500),
         Offset(x, geometry.plot.bottom + 8),
         TextAlign.center,
         60,
@@ -1217,7 +1217,7 @@ class _DefaultRugPlotTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: TenunFontWeight.w800,
                     ),
                   ),
                 ),
@@ -1259,7 +1259,7 @@ class _RugTooltipRow extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ),
           ),
         ],

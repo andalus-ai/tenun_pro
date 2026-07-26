@@ -35,16 +35,16 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_registry.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_registry.dart';
 
 // ─────────────────────────────────────────────────────────
 // Callback types

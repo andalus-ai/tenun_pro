@@ -15,14 +15,14 @@ library;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
 
 part 'pie_chart_variants/shared.dart';
 part 'pie_chart_variants/donut_chart.dart';

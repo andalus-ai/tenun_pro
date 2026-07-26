@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 import 'package:tenun/charts/common/simple_chart_reference_line.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleDumbbellValueFormatter = String Function(double value);
 typedef SimpleDumbbellTapCallback =
@@ -189,12 +189,12 @@ class SimpleDumbbellChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -818,7 +818,7 @@ class _SimpleDumbbellPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.9,
-        fontWeight: FontWeight.w700,
+        fontWeight: TenunFontWeight.w700,
       ),
       maxWidth: maxWidth,
       textAlign: TextAlign.center,
@@ -952,7 +952,7 @@ class _SimpleDumbbellPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.92,
-        fontWeight: FontWeight.w700,
+        fontWeight: TenunFontWeight.w700,
       ),
       maxWidth: math.min(112.0, plot.width),
       textAlign: TextAlign.center,
@@ -1538,7 +1538,7 @@ class _DefaultDumbbellTooltip extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onInverseSurface,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: TenunFontWeight.w700,
                     ),
                   ),
                 ),
@@ -1546,7 +1546,7 @@ class _DefaultDumbbellTooltip extends StatelessWidget {
                   deltaValue,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: deltaColor,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: TenunFontWeight.w800,
                   ),
                 ),
               ],
@@ -1603,7 +1603,7 @@ class _TooltipValueRow extends StatelessWidget {
           value,
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.onInverseSurface,
-            fontWeight: FontWeight.w700,
+            fontWeight: TenunFontWeight.w700,
           ),
         ),
       ],

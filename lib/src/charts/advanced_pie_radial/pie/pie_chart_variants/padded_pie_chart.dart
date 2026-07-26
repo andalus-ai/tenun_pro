@@ -158,7 +158,7 @@ class _PaddedPiePainter extends ChartPainterBase {
               .copyWith(
                 color: Colors.white,
                 fontSize: 9.5,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ),
         );
         tp.paint(canvas, Offset(lx - tp.width / 2, ly - tp.height / 2));

@@ -1,18 +1,18 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_signature.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_render_pipeline.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_render_pipeline.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 7. CUSTOMIZED PIE  (per-slice custom styles + individual explode)
@@ -361,7 +361,7 @@ class _CustomPieLabelsLayer extends BaseRenderLayer {
               .copyWith(
                 color: Colors.white,
                 fontSize: 9.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: TenunFontWeight.w700,
               ),
         );
         tp.paint(canvas, Offset(lx - tp.width / 2, ly - tp.height / 2));

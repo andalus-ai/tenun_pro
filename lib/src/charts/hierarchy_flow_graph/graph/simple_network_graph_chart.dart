@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 
 typedef SimpleNetworkValueFormatter = String Function(double value);
@@ -205,23 +205,23 @@ class SimpleNetworkGraphChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: labelColor ?? visuals.labelColor,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: labelColor ?? visuals.labelColor,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             );
 
         return ChartApiSurface(
@@ -1374,12 +1374,12 @@ class _DefaultNetworkTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1389,7 +1389,7 @@ class _DefaultNetworkTooltip extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: TenunFontWeight.w800),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
@@ -1401,7 +1401,7 @@ class _DefaultNetworkTooltip extends StatelessWidget {
                   const Expanded(child: Text('Value')),
                   Text(
                     formattedValue,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: TenunFontWeight.w800),
                   ),
                 ],
               ),

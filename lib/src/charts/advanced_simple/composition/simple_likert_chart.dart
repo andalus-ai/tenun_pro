@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleLikertValueFormatter = String Function(double value);
 
@@ -184,34 +184,34 @@ class SimpleLikertChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             );
         final resolvedLegendStyle =
             legendStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             );
 
         return ChartApiSurface(
@@ -1400,7 +1400,7 @@ class _DefaultLikertTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: TenunFontWeight.w800,
                     ),
                   ),
                 ),
@@ -1450,7 +1450,7 @@ class _LikertTooltipRow extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ),
           ),
         ],

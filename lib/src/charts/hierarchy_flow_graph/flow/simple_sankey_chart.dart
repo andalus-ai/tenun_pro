@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 
 typedef SimpleSankeyValueFormatter = String Function(double value);
@@ -172,23 +172,23 @@ class SimpleSankeyChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             );
 
         return ChartApiSurface(
@@ -1163,7 +1163,10 @@ class _DefaultSankeyTooltip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                title,
+                style: const TextStyle(fontWeight: TenunFontWeight.w700),
+              ),
               const SizedBox(height: 6),
               for (final row in rows)
                 Row(
@@ -1172,7 +1175,7 @@ class _DefaultSankeyTooltip extends StatelessWidget {
                     SizedBox(width: 46, child: Text(row.label)),
                     Text(
                       row.value,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: TenunFontWeight.w700),
                     ),
                   ],
                 ),

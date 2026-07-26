@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 import 'package:tenun/charts/common/simple_chart_reference_line.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleRidgelineValueFormatter = String Function(double value);
 typedef SimpleRidgelineTapCallback =
@@ -183,12 +183,12 @@ class SimpleRidgelineChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -1241,7 +1241,10 @@ class _DefaultRidgelineTooltip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                title,
+                style: const TextStyle(fontWeight: TenunFontWeight.w700),
+              ),
               const SizedBox(height: 6),
               for (final row in rows)
                 Row(
@@ -1250,7 +1253,7 @@ class _DefaultRidgelineTooltip extends StatelessWidget {
                     SizedBox(width: 56, child: Text(row.label)),
                     Text(
                       row.value,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: TenunFontWeight.w700),
                     ),
                   ],
                 ),

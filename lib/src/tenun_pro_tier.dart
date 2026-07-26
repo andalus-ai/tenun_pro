@@ -1,4 +1,4 @@
-import 'package:tenun/tenun_core.dart' as tenun;
+import 'package:tenun_core/tenun_core.dart' as tenun;
 
 import 'tenun_package_split_manifest.dart';
 

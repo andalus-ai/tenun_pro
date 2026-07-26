@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 import 'package:tenun/charts/common/simple_chart_reference_line.dart';
 import 'package:tenun/charts/scatter/simple_scatter_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleConnectedScatterValueFormatter = String Function(double value);
 typedef SimpleConnectedScatterPointTapCallback =
@@ -216,23 +216,23 @@ class SimpleConnectedScatterChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             );
         final geometry = _ConnectedScatterGeometry.resolve(
           size: Size(width, chartHeight),
@@ -1365,12 +1365,12 @@ class _DefaultConnectedScatterTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1380,7 +1380,7 @@ class _DefaultConnectedScatterTooltip extends StatelessWidget {
                 point.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: TenunFontWeight.w800),
               ),
               const SizedBox(height: 3),
               Text(series.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1412,7 +1412,7 @@ class _TooltipRow extends StatelessWidget {
           Expanded(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(value, style: const TextStyle(fontWeight: TenunFontWeight.w800)),
         ],
       ),
     );

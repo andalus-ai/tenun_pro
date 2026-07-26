@@ -4,7 +4,7 @@
 // advanced financial charts, statistical/matrix charts, hierarchy/flow/graph
 // families, export modules, and advanced interaction infrastructure.
 
-export 'package:tenun/tenun_core.dart';
+export 'package:tenun_core/tenun_core.dart';
 
 export 'src/tenun_pro_exports.dart';
 export 'src/tenun_pro_catalog.dart';

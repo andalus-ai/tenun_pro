@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun_pro/tenun_pro_advanced_simple.dart';
+import 'package:tenun/tenun.dart';
 
 void main() {
   const xLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];

@@ -1,4 +1,5 @@
-import 'package:tenun/tenun_core.dart' as tenun;
+import 'package:tenun/registry/bundle_core.dart';
+import 'package:tenun_core/tenun_core.dart' as tenun;
 
 import 'tenun_pro_manifest.dart';
 
@@ -527,6 +528,6 @@ List<TenunPackageBoundarySectionSummary> _jsonSectionSummaries(Object? raw) {
 }
 
 final tenunPackageSplitManifest = TenunPackageSplitManifest(
-  apacheCoreBundle: tenun.coreChartsBundle,
+  apacheCoreBundle: coreChartsBundle,
   commercialProManifest: tenunProPackageManifest,
 );

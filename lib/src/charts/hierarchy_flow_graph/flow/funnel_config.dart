@@ -24,11 +24,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
 import 'flow_json.dart';
 
@@ -309,7 +309,7 @@ class _FunnelState extends State<FunnelChartWidget>
               children: [
                 Text(
                   item.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 Text('Value: ${_fmt(item.value)}'),
                 Text('Share: $pct%'),
@@ -478,7 +478,9 @@ class _FunnelPainter extends ChartPainterBase {
             theme.typography.axisLabelStyle.copyWith(
               color: Colors.white,
               fontSize: line == item.name ? 11 : 10,
-              fontWeight: line == item.name ? FontWeight.w600 : FontWeight.w400,
+              fontWeight: line == item.name
+                  ? TenunFontWeight.w600
+                  : TenunFontWeight.w400,
             ),
             maxWidth: labelMaxWidth,
             align: TextAlign.center,

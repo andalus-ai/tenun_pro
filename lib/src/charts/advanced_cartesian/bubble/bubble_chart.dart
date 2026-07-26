@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_processor.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_processor.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_theme.dart';
 
 import 'bubble_config.dart';
 
@@ -156,7 +156,7 @@ class _BubbleChartWidgetState extends State<BubbleChartWidget>
                   p.label!,
                   style: theme.typography.tooltipStyle.copyWith(
                     color: theme.tooltipTextColor,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: TenunFontWeight.bold,
                   ),
                 ),
               Text(

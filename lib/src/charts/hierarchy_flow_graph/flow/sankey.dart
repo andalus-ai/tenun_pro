@@ -29,12 +29,12 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/chart_data_signature.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_cache.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_cache.dart';
 
 import 'flow_json.dart';
 
@@ -483,7 +483,7 @@ class _SankeyState extends State<SankeyChartWidget>
               children: [
                 Text(
                   n.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 Text('In:  ${n.inFlow.toStringAsFixed(0)}'),
                 Text('Out: ${n.outFlow.toStringAsFixed(0)}'),

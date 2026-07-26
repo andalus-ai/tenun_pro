@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:tenun/core/chart_animation_system.dart';
-import 'package:tenun/core/chart_data_processor.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/series.dart';
+import 'package:tenun_core/core/chart_animation_system.dart';
+import 'package:tenun_core/core/chart_data_processor.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/series.dart';
 import '../business_ai_ml_json.dart';
 import 's_curve_config.dart';
 
@@ -83,7 +83,7 @@ class _SCurveChartWidgetState extends State<SCurveChartWidget>
               config.title!.text ?? '',
               style: TextStyle(
                 fontSize: config.title!.fontSize,
-                fontWeight: FontWeight.bold,
+                fontWeight: TenunFontWeight.bold,
               ),
             ),
           ),

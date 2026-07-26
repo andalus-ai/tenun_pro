@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tenun/charts/bar/simple_bar_chart.dart';
+import 'package:tenun/charts/common/simple_chart_reference_line.dart';
 import 'package:tenun_pro/tenun_pro_advanced_cartesian.dart';
 
 void main() {

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleQQPlotValueFormatter = String Function(double value);
 typedef SimpleQQPlotPointTapCallback =
@@ -196,12 +196,12 @@ class SimpleQQPlotChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedPalette = _resolvePalette(visuals.palette);
 
@@ -872,7 +872,7 @@ class _SimpleQQPlotPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.9,
-        fontWeight: FontWeight.w700,
+        fontWeight: TenunFontWeight.w700,
       ),
       maxWidth: 54,
     )..layout(maxWidth: 54);
@@ -892,7 +892,7 @@ class _SimpleQQPlotPainter extends CustomPainter {
   void _drawAxisLabels(Canvas canvas, Rect plot) {
     final xPainter = _textPainter(
       xAxisLabel,
-      labelStyle.copyWith(fontWeight: FontWeight.w700),
+      labelStyle.copyWith(fontWeight: TenunFontWeight.w700),
       textAlign: TextAlign.center,
     )..layout(maxWidth: plot.width);
     xPainter.paint(
@@ -905,7 +905,7 @@ class _SimpleQQPlotPainter extends CustomPainter {
     canvas.rotate(-math.pi / 2);
     final yPainter = _textPainter(
       yAxisLabel,
-      labelStyle.copyWith(fontWeight: FontWeight.w700),
+      labelStyle.copyWith(fontWeight: TenunFontWeight.w700),
       textAlign: TextAlign.center,
     )..layout(maxWidth: plot.height);
     yPainter.paint(canvas, Offset(-yPainter.width / 2, -yPainter.height / 2));
@@ -1447,7 +1447,7 @@ class _DefaultQQPlotTooltip extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onInverseSurface,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: TenunFontWeight.w700,
                     ),
                   ),
                 ),
@@ -1493,7 +1493,7 @@ class _QQPlotTooltipRow extends StatelessWidget {
           value,
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.onInverseSurface,
-            fontWeight: FontWeight.w700,
+            fontWeight: TenunFontWeight.w700,
           ),
         ),
       ],

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/chart_controller.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/chart_controller.dart';
 import '../business_ai_ml_json.dart';
 
 class IndicatorChartConfig extends BaseChartConfig {
@@ -123,7 +123,7 @@ class IndicatorChartWidget extends StatelessWidget {
               Text(
                 config.value.toStringAsFixed(config.precision),
                 style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: TenunFontWeight.bold,
                   letterSpacing: -1,
                 ),
               ),
@@ -148,7 +148,7 @@ class IndicatorChartWidget extends StatelessWidget {
                   '${percent.abs().toStringAsFixed(1)}%',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: color,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: TenunFontWeight.bold,
                   ),
                 ),
                 const SizedBox(width: 8),

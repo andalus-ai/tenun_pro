@@ -262,7 +262,7 @@ class _NegBarPainter extends ChartPainterBase {
                 .copyWith(
                   color: color,
                   fontSize: 9,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: TenunFontWeight.w600,
                 ),
           );
           final vx = isNeg ? x1 - vtp.width - 4 : x1 + 4;

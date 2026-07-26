@@ -182,7 +182,7 @@ class _DynTSPainter extends ChartPainterBase {
       theme.typography.axisLabelStyle.copyWith(
         color: color,
         fontSize: 9.5,
-        fontWeight: FontWeight.bold,
+        fontWeight: TenunFontWeight.bold,
       ),
     );
     tp.paint(canvas, Offset(pts.last.dx + 5, pts.last.dy - tp.height / 2));

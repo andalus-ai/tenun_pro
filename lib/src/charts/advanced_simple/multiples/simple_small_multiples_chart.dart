@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/common/simple_chart_reference_line.dart';
 import 'package:tenun/charts/line/simple_line_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleSmallMultiplesValueFormatter = String Function(double value);
 
@@ -193,12 +193,12 @@ class SimpleSmallMultiplesChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.labelMedium?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedSubtitleStyle =
             subtitleStyle ??

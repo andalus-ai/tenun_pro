@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimpleTileMapValueFormatter = String Function(double value);
 typedef SimpleTileMapTapCallback =
@@ -156,23 +156,23 @@ class SimpleTileMapChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: TenunFontWeight.w800,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -604,7 +604,7 @@ class _SimpleTileMapPainter extends CustomPainter {
         Offset(rect.left + 4, rect.center.dy - (showValues ? 14 : 7)),
         labelStyle.copyWith(
           color: readable.withValues(alpha: drawProgress),
-          fontWeight: FontWeight.w900,
+          fontWeight: TenunFontWeight.w900,
         ),
         maxWidth: maxTextWidth,
         align: TextAlign.center,
@@ -960,12 +960,12 @@ class _DefaultTileMapTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: TenunFontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -975,7 +975,7 @@ class _DefaultTileMapTooltip extends StatelessWidget {
                 data.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: TenunFontWeight.w800),
               ),
               if (data.code != null && data.code!.isNotEmpty) ...[
                 const SizedBox(height: 3),
@@ -987,7 +987,7 @@ class _DefaultTileMapTooltip extends StatelessWidget {
                   const Expanded(child: Text('Value')),
                   Text(
                     formattedValue,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: TenunFontWeight.w800),
                   ),
                 ],
               ),

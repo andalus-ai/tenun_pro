@@ -286,7 +286,7 @@ class _FuncPlotPainter extends ChartPainterBase {
         theme.typography.axisLabelStyle.copyWith(
           color: color,
           fontSize: 9.5,
-          fontWeight: FontWeight.w600,
+          fontWeight: TenunFontWeight.w600,
         ),
       );
       tp.paint(

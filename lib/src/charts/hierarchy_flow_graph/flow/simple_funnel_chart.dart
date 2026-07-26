@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
 
 typedef SimpleFunnelValueFormatter = String Function(double value);
@@ -159,23 +159,23 @@ class SimpleFunnelChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontWeight: TenunFontWeight.w600,
             );
         final resolvedPalette = _resolvePalette(colorScheme, visuals.palette);
 
@@ -1049,7 +1049,7 @@ class _DefaultFunnelTooltip extends StatelessWidget {
                     style: TextStyle(
                       color: colorScheme.onInverseSurface,
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: TenunFontWeight.w700,
                     ),
                   ),
                 ),
@@ -1077,7 +1077,7 @@ class _DefaultFunnelTooltip extends StatelessWidget {
                       style: TextStyle(
                         color: colorScheme.onInverseSurface,
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: TenunFontWeight.w700,
                       ),
                     ),
                   ],

@@ -1,5 +1,5 @@
-import 'package:tenun/core/chart_registry.dart';
-import 'package:tenun/registry/chart_registration_bundle.dart' as tenun;
+import 'package:tenun/registry/bundle_core.dart';
+import 'package:tenun_core/core/chart_registry.dart';
 
 import 'tenun_pro_license.dart';
 import 'tenun_pro_manifest.dart';
@@ -51,7 +51,7 @@ final tenunEnterpriseChartsBundle = RegistrationBundle(
   name: 'tenun_enterprise',
   description: 'Tenun core plus all Tenun Pro commercial chart families.',
   registrations: [
-    ...tenun.coreChartsBundle.registrations,
+    ...coreChartsBundle.registrations,
     ...tenunProChartsBundle.registrations,
   ],
 );
@@ -162,7 +162,7 @@ void registerTenunProBundles(
   );
 
   if (includeCore) {
-    tenun.coreChartsBundle.register();
+    coreChartsBundle.register();
   }
 
   for (final bundle in bundles) {

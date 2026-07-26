@@ -23,13 +23,13 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_theme.dart';
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_theme.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
 
-import 'package:tenun/core/chart_data_signature.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
 
 import 'flow_json.dart';
 
@@ -352,7 +352,7 @@ class _GanttState extends State<GanttChartWidget>
               children: [
                 Text(
                   t.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
                 ),
                 if (t.group != null) Text(t.group!),
                 Text('Start: ${_fmtDate(t.start)}'),
@@ -490,7 +490,7 @@ class _GanttPainter extends ChartPainterBase {
           theme.typography.axisLabelStyle.copyWith(
             color: theme.axisLabelColor,
             fontSize: 9,
-            fontWeight: FontWeight.w600,
+            fontWeight: TenunFontWeight.w600,
           ),
         );
         tp.paint(canvas, Offset(4, rowY + rowH / 2 - tp.height / 2));

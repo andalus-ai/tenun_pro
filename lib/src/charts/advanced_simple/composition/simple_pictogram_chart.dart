@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tenun/charts/bar/simple_bar_chart.dart';
-import 'package:tenun/core/chart_api_options.dart';
-import 'package:tenun/core/chart_api_surface.dart';
+import 'package:tenun_core/core/chart_api_options.dart';
+import 'package:tenun_core/core/chart_api_surface.dart';
 
 typedef SimplePictogramValueFormatter = String Function(double value);
 typedef SimplePictogramTapCallback =
@@ -167,12 +167,12 @@ class SimplePictogramChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: TenunFontWeight.w700,
             );
         final resolvedPalette = _resolvePalette(colorScheme, visuals.palette);
         final allocation = _PictogramAllocation.resolve(
@@ -1125,7 +1125,7 @@ class _DefaultPictogramTooltip extends StatelessWidget {
                     style: TextStyle(
                       color: colorScheme.onInverseSurface,
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: TenunFontWeight.w700,
                     ),
                   ),
                 ),
@@ -1153,7 +1153,7 @@ class _DefaultPictogramTooltip extends StatelessWidget {
                       style: TextStyle(
                         color: colorScheme.onInverseSurface,
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: TenunFontWeight.w700,
                       ),
                     ),
                   ],

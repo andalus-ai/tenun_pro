@@ -18,17 +18,17 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import 'package:tenun/core/base_config.dart';
-import 'package:tenun/core/chart_type.dart';
-import 'package:tenun/core/series.dart';
-import 'package:tenun/core/title.dart';
-import 'package:tenun/core/tooltip.dart';
-import 'package:tenun/core/legend.dart';
-import 'package:tenun/core/grid.dart';
-import 'package:tenun/core/chart_model.dart';
-import 'package:tenun/core/chart_painter_base.dart';
-import 'package:tenun/core/chart_cache.dart';
-import 'package:tenun/core/chart_data_signature.dart';
+import 'package:tenun_core/core/base_config.dart';
+import 'package:tenun_core/core/chart_type.dart';
+import 'package:tenun_core/core/series.dart';
+import 'package:tenun_core/core/title.dart';
+import 'package:tenun_core/core/tooltip.dart';
+import 'package:tenun_core/core/legend.dart';
+import 'package:tenun_core/core/grid.dart';
+import 'package:tenun_core/core/chart_model.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_cache.dart';
+import 'package:tenun_core/core/chart_data_signature.dart';
 
 // ─────────────────────────────────────────────────────────
 // Config
@@ -245,7 +245,10 @@ class _PolarBarState extends State<PolarBarChartWidget>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(cat, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  cat,
+                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
+                ),
                 ...cfg.series.asMap().entries.map((e) {
                   final val = _hovCat < (e.value.data?.length ?? 0)
                       ? e.value.data![_hovCat]
@@ -418,7 +421,7 @@ class _PolarBarPainter extends ChartPainterBase {
           theme.typography.axisLabelStyle.copyWith(
             color: isHov ? theme.titleColor : theme.axisLabelColor,
             fontSize: 10,
-            fontWeight: isHov ? FontWeight.w600 : FontWeight.w400,
+            fontWeight: isHov ? TenunFontWeight.w600 : TenunFontWeight.w400,
           ),
           maxWidth: 60,
           align: TextAlign.center,

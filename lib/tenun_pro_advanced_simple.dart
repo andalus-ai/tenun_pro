@@ -4,6 +4,6 @@
 // and entitlement helpers can be added once these charts have manifest-backed
 // commercial registrations.
 
-export 'package:tenun/tenun_core.dart';
+export 'package:tenun_core/tenun_core.dart';
 
 export 'src/charts/advanced_simple.dart';

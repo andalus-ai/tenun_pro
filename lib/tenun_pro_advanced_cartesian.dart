@@ -1,6 +1,6 @@
 // Advanced Cartesian Tenun Pro entrypoint.
 
-export 'package:tenun/tenun_core.dart';
+export 'package:tenun_core/tenun_core.dart';
 
 export 'src/charts/advanced_cartesian.dart';
 export 'src/tenun_pro_catalog.dart'

@@ -170,7 +170,7 @@ class _SpkMatState extends State<_SparklineMatrixWidget>
                                   .copyWith(
                                     color: cfg.theme.titleColor,
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: TenunFontWeight.w600,
                                   ),
                               overflow: TextOverflow.ellipsis,
                             ),

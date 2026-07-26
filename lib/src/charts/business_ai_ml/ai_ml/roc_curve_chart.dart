@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:tenun/core/chart_animation_system.dart';
-import 'package:tenun/core/chart_data_processor.dart';
-import 'package:tenun/core/chart_painter_base.dart';
+import 'package:tenun_core/core/chart_animation_system.dart';
+import 'package:tenun_core/core/chart_data_processor.dart';
+import 'package:tenun_core/core/chart_painter_base.dart';
 import '../business_ai_ml_json.dart';
 import 'roc_curve_config.dart';
 
@@ -49,7 +49,7 @@ class _ROCCurveChartWidgetState extends State<ROCCurveChartWidget>
               config.title!.text ?? '',
               style: TextStyle(
                 fontSize: config.title!.fontSize,
-                fontWeight: FontWeight.bold,
+                fontWeight: TenunFontWeight.bold,
               ),
             ),
           ),

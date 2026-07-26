@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tenun/registry/bundle_core.dart';
 import 'package:tenun_pro/tenun_pro.dart';
 
 void main() {
