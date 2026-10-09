@@ -189,12 +189,12 @@ class SimpleDumbbellChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -818,7 +818,7 @@ class _SimpleDumbbellPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.9,
-        fontWeight: TenunFontWeight.w700,
+        fontWeight: FontWeight.w700,
       ),
       maxWidth: maxWidth,
       textAlign: TextAlign.center,
@@ -952,7 +952,7 @@ class _SimpleDumbbellPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.92,
-        fontWeight: TenunFontWeight.w700,
+        fontWeight: FontWeight.w700,
       ),
       maxWidth: math.min(112.0, plot.width),
       textAlign: TextAlign.center,
@@ -1538,7 +1538,7 @@ class _DefaultDumbbellTooltip extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onInverseSurface,
-                      fontWeight: TenunFontWeight.w700,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -1546,7 +1546,7 @@ class _DefaultDumbbellTooltip extends StatelessWidget {
                   deltaValue,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: deltaColor,
-                    fontWeight: TenunFontWeight.w800,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -1603,7 +1603,7 @@ class _TooltipValueRow extends StatelessWidget {
           value,
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.onInverseSurface,
-            fontWeight: TenunFontWeight.w700,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

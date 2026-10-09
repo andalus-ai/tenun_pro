@@ -300,8 +300,8 @@ class _BarGradientPainter extends ChartPainterBase {
                 color: isSel ? cEnd : theme.titleColor,
                 fontSize: 9.5,
                 fontWeight: isSel
-                    ? (TenunFontWeight.bold as TenunFontWeight?)
-                    : (TenunFontWeight.normal as TenunFontWeight?),
+                    ? (FontWeight.bold as FontWeight?)
+                    : (FontWeight.normal as FontWeight?),
               ),
         );
         tp.paint(canvas, Offset(cx - tp.width / 2, y - tp.height - 2));

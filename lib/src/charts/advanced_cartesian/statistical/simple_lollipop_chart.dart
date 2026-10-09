@@ -142,12 +142,12 @@ class SimpleLollipopChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -732,7 +732,7 @@ class _SimpleLollipopPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.9,
-        fontWeight: TenunFontWeight.w700,
+        fontWeight: FontWeight.w700,
       ),
       maxWidth: maxWidth,
       textAlign: TextAlign.center,
@@ -866,7 +866,7 @@ class _SimpleLollipopPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.92,
-        fontWeight: TenunFontWeight.w700,
+        fontWeight: FontWeight.w700,
       ),
       maxWidth: math.min(112.0, plot.width),
       textAlign: TextAlign.center,
@@ -1326,7 +1326,7 @@ class _DefaultLollipopTooltip extends StatelessWidget {
               style: TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: TenunFontWeight.w700,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],

@@ -18,7 +18,7 @@ import 'package:tenun_core/core/legend.dart';
 import 'package:tenun_core/core/series.dart';
 import 'package:tenun_core/core/title.dart';
 import 'package:tenun_core/core/tooltip.dart';
-import 'package:tenun_core/tenun_core.dart' hide Series, TenunFontWeight;
+import 'package:tenun_core/tenun_core.dart' hide Series, FontWeight;
 
 part 'bar/bar_background_chart.dart';
 part 'bar/bar_brush_chart.dart';

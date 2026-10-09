@@ -253,7 +253,7 @@ class _AreaBumpState extends State<AreaBumpChartWidget>
               children: [
                 Text(
                   b.name,
-                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 Text('Ranks: ${b.ranks.join(' → ')}'),
               ],
@@ -471,7 +471,7 @@ class _AreaBumpPainter extends ChartPainterBase {
           theme.typography.axisLabelStyle.copyWith(
             color: color,
             fontSize: 9.5,
-            fontWeight: TenunFontWeight.w600,
+            fontWeight: FontWeight.w600,
           ),
           maxWidth: labelW + 60,
         );

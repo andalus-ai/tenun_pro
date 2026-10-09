@@ -213,12 +213,12 @@ class SimpleEventStripChart extends StatelessWidget {
             laneLabelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
         final resolvedDateStyle =
             dateStyle ??
@@ -230,12 +230,12 @@ class SimpleEventStripChart extends StatelessWidget {
             eventLabelStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -1254,7 +1254,7 @@ class _DefaultEventStripTooltip extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: TenunFontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 for (final row in rows)
@@ -1268,9 +1268,7 @@ class _DefaultEventStripTooltip extends StatelessWidget {
                         Flexible(
                           child: Text(
                             row.value,
-                            style: const TextStyle(
-                              fontWeight: TenunFontWeight.w700,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],

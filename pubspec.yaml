@@ -1,6 +1,6 @@
 name: tenun_pro
 description: "Commercial Tenun add-ons for financial and enterprise Flutter charts."
-version: 0.1.1+1
+version: 0.1.2+2
 homepage:
 # publish_to: none
 
@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   tenun: ^0.1.2
   tenun_core: ^0.1.1
+  vector_math: ">=2.1.0 <3.0.0"
 
 dev_dependencies:
   flutter_test:

@@ -182,23 +182,23 @@ class SimpleVoronoiChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             );
 
         return ChartApiSurface(
@@ -1310,12 +1310,12 @@ class _DefaultVoronoiTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1325,7 +1325,7 @@ class _DefaultVoronoiTooltip extends StatelessWidget {
                 site.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: TenunFontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               if (site.group != null && site.group!.isNotEmpty) ...[
                 const SizedBox(height: 3),
@@ -1359,7 +1359,7 @@ class _TooltipRow extends StatelessWidget {
           Expanded(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          Text(value, style: const TextStyle(fontWeight: TenunFontWeight.w800)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
         ],
       ),
     );

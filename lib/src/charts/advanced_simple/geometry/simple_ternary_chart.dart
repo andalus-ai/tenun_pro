@@ -173,23 +173,23 @@ class SimpleTernaryChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -659,7 +659,7 @@ class _SimpleTernaryPainter extends CustomPainter {
       canvas,
       aAxisLabel,
       geometry.aVertex + const Offset(-46, -22),
-      labelStyle.copyWith(fontWeight: TenunFontWeight.w800),
+      labelStyle.copyWith(fontWeight: FontWeight.w800),
       maxWidth: 92,
       align: TextAlign.center,
     );
@@ -667,7 +667,7 @@ class _SimpleTernaryPainter extends CustomPainter {
       canvas,
       bAxisLabel,
       geometry.bVertex + const Offset(-76, 10),
-      labelStyle.copyWith(fontWeight: TenunFontWeight.w800),
+      labelStyle.copyWith(fontWeight: FontWeight.w800),
       maxWidth: 92,
       align: TextAlign.center,
     );
@@ -675,7 +675,7 @@ class _SimpleTernaryPainter extends CustomPainter {
       canvas,
       cAxisLabel,
       geometry.cVertex + const Offset(-16, 10),
-      labelStyle.copyWith(fontWeight: TenunFontWeight.w800),
+      labelStyle.copyWith(fontWeight: FontWeight.w800),
       maxWidth: 92,
       align: TextAlign.center,
     );
@@ -1111,12 +1111,12 @@ class _DefaultTernaryTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1126,7 +1126,7 @@ class _DefaultTernaryTooltip extends StatelessWidget {
                 point.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: TenunFontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               if (point.group != null && point.group!.isNotEmpty) ...[
                 const SizedBox(height: 3),
@@ -1165,7 +1165,7 @@ class _TooltipRow extends StatelessWidget {
           Expanded(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          Text(value, style: const TextStyle(fontWeight: TenunFontWeight.w800)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
         ],
       ),
     );

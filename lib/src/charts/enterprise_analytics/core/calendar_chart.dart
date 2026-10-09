@@ -246,7 +246,7 @@ class _CalState extends State<CalendarChartWidget>
               children: [
                 Text(
                   _hovDate!,
-                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 Text('Value: ${val.toStringAsFixed(0)}'),
               ],

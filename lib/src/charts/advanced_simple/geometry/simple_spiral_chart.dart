@@ -166,23 +166,23 @@ class SimpleSpiralChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             );
         final geometry = _SpiralGeometry.resolve(
           size: Size(width, chartHeight),
@@ -1081,12 +1081,12 @@ class _DefaultSpiralTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1096,7 +1096,7 @@ class _DefaultSpiralTooltip extends StatelessWidget {
                 point.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: TenunFontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 7),
               _TooltipRow(label: 'Value', value: formattedValue),
@@ -1124,7 +1124,7 @@ class _TooltipRow extends StatelessWidget {
           Expanded(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          Text(value, style: const TextStyle(fontWeight: TenunFontWeight.w800)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
         ],
       ),
     );

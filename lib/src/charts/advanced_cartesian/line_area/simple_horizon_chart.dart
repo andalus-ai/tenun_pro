@@ -156,12 +156,12 @@ class SimpleHorizonChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -820,7 +820,7 @@ class _SimpleHorizonPainter extends CustomPainter {
       canvas,
       name,
       rect,
-      labelStyle.copyWith(color: color, fontWeight: TenunFontWeight.w700),
+      labelStyle.copyWith(color: color, fontWeight: FontWeight.w700),
       align: TextAlign.right,
     );
   }
@@ -1254,7 +1254,7 @@ class _DefaultHorizonTooltip extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: TenunFontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -1273,7 +1273,7 @@ class _DefaultHorizonTooltip extends StatelessWidget {
                     const SizedBox(width: 10),
                     Text(
                       value,
-                      style: const TextStyle(fontWeight: TenunFontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),

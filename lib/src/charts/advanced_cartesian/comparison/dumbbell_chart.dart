@@ -209,7 +209,7 @@ class _DumbbellState extends State<DumbbellChartWidget>
                   _hovCat < cfg.categories.length
                       ? cfg.categories[_hovCat]
                       : '',
-                  style: const TextStyle(fontWeight: TenunFontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 ...cfg.series.asMap().entries.map((e) {
                   final d = e.value.data;
@@ -342,7 +342,7 @@ class _DumbbellPainter extends ChartPainterBase {
         theme.typography.axisLabelStyle.copyWith(
           color: isHov ? theme.titleColor : theme.axisLabelColor,
           fontSize: 10,
-          fontWeight: isHov ? TenunFontWeight.w600 : TenunFontWeight.normal,
+          fontWeight: isHov ? FontWeight.w600 : FontWeight.normal,
         ),
         maxWidth: catLabelW - 8,
         align: TextAlign.right,
@@ -405,7 +405,7 @@ class _DumbbellPainter extends ChartPainterBase {
             theme.typography.axisLabelStyle.copyWith(
               color: item.color,
               fontSize: 9,
-              fontWeight: TenunFontWeight.w600,
+              fontWeight: FontWeight.w600,
             ),
           );
           vtp.paint(canvas, Offset(x - vtp.width / 2, cy - r - vtp.height - 1));

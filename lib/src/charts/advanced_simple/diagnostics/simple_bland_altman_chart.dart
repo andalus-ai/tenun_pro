@@ -230,12 +230,12 @@ class SimpleBlandAltmanChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -914,7 +914,7 @@ class _SimpleBlandAltmanPainter extends CustomPainter {
         labelStyle.copyWith(
           color: color,
           fontSize: (labelStyle.fontSize ?? 12) * 0.9,
-          fontWeight: TenunFontWeight.w700,
+          fontWeight: FontWeight.w700,
         ),
         maxWidth: 88,
       )..layout(maxWidth: 88);
@@ -997,7 +997,7 @@ class _SimpleBlandAltmanPainter extends CustomPainter {
       labelStyle.copyWith(
         color: color,
         fontSize: (labelStyle.fontSize ?? 12) * 0.9,
-        fontWeight: TenunFontWeight.w700,
+        fontWeight: FontWeight.w700,
       ),
       maxWidth: 70,
     )..layout(maxWidth: 70);
@@ -1017,7 +1017,7 @@ class _SimpleBlandAltmanPainter extends CustomPainter {
   void _drawAxisLabels(Canvas canvas, Rect plot) {
     final xPainter = _textPainter(
       xAxisLabel,
-      labelStyle.copyWith(fontWeight: TenunFontWeight.w700),
+      labelStyle.copyWith(fontWeight: FontWeight.w700),
       textAlign: TextAlign.center,
     )..layout(maxWidth: plot.width);
     xPainter.paint(
@@ -1030,7 +1030,7 @@ class _SimpleBlandAltmanPainter extends CustomPainter {
     canvas.rotate(-math.pi / 2);
     final yPainter = _textPainter(
       yAxisLabel,
-      labelStyle.copyWith(fontWeight: TenunFontWeight.w700),
+      labelStyle.copyWith(fontWeight: FontWeight.w700),
       textAlign: TextAlign.center,
     )..layout(maxWidth: plot.height);
     yPainter.paint(canvas, Offset(-yPainter.width / 2, -yPainter.height / 2));
@@ -1455,7 +1455,7 @@ class _DefaultBlandAltmanTooltip extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onInverseSurface,
-                      fontWeight: TenunFontWeight.w700,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -1503,7 +1503,7 @@ class _BlandAltmanTooltipRow extends StatelessWidget {
           value,
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.onInverseSurface,
-            fontWeight: TenunFontWeight.w700,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

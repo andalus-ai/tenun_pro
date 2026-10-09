@@ -173,12 +173,12 @@ class SimpleMarimekkoChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -1170,7 +1170,7 @@ class _DefaultMarimekkoTooltip extends StatelessWidget {
               style: TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 12,
-                fontWeight: TenunFontWeight.w700,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
@@ -1204,7 +1204,7 @@ class _DefaultMarimekkoTooltip extends StatelessWidget {
                   style: TextStyle(
                     color: colorScheme.onInverseSurface,
                     fontSize: 11,
-                    fontWeight: TenunFontWeight.w700,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],

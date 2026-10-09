@@ -184,34 +184,34 @@ class SimpleLikertChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: TenunFontWeight.w600,
+              fontWeight: FontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 12,
-              fontWeight: TenunFontWeight.w600,
+              fontWeight: FontWeight.w600,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             );
         final resolvedLegendStyle =
             legendStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: TenunFontWeight.w600,
+              fontWeight: FontWeight.w600,
             ) ??
             TextStyle(
               color: colorScheme.onSurfaceVariant,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w600,
+              fontWeight: FontWeight.w600,
             );
 
         return ChartApiSurface(
@@ -1400,7 +1400,7 @@ class _DefaultLikertTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: TenunFontWeight.w800,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -1450,7 +1450,7 @@ class _LikertTooltipRow extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],

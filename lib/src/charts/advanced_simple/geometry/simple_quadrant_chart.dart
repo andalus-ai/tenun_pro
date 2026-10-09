@@ -212,12 +212,12 @@ class SimpleQuadrantChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
         final resolvedPalette = _resolvePalette(visuals.palette);
         final resolvedQuadrantColors =
@@ -925,7 +925,7 @@ class _SimpleQuadrantPainter extends CustomPainter {
     ];
     final style = valueStyle.copyWith(
       color: valueStyle.color?.withValues(alpha: 0.62),
-      fontWeight: TenunFontWeight.w800,
+      fontWeight: FontWeight.w800,
     );
     for (final entry in entries) {
       final label = entry.$1;
@@ -983,7 +983,7 @@ class _SimpleQuadrantPainter extends CustomPainter {
         _paintText(
           canvas,
           point.label,
-          labelStyle.copyWith(color: color, fontWeight: TenunFontWeight.w700),
+          labelStyle.copyWith(color: color, fontWeight: FontWeight.w700),
           Offset(center.dx + radius + 4, center.dy),
           TextAlign.left,
           82,
@@ -1565,7 +1565,7 @@ class _DefaultQuadrantTooltip extends StatelessWidget {
     );
     final valueStyle = theme.textTheme.labelSmall?.copyWith(
       color: colorScheme.onSurface,
-      fontWeight: TenunFontWeight.w700,
+      fontWeight: FontWeight.w700,
     );
 
     return Material(
@@ -1605,7 +1605,7 @@ class _DefaultQuadrantTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: TenunFontWeight.w700,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

@@ -341,7 +341,7 @@ class _DefaultBubbleTooltip extends StatelessWidget {
     );
     final valueStyle = theme.textTheme.labelSmall?.copyWith(
       color: colorScheme.onSurface,
-      fontWeight: TenunFontWeight.w700,
+      fontWeight: FontWeight.w700,
     );
 
     return Material(
@@ -381,7 +381,7 @@ class _DefaultBubbleTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: TenunFontWeight.w700,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

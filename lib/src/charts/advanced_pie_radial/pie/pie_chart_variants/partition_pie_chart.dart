@@ -212,7 +212,7 @@ class _PartPiePainter extends ChartPainterBase {
                 .copyWith(
                   color: Colors.white,
                   fontSize: 9.5,
-                  fontWeight: TenunFontWeight.w600,
+                  fontWeight: FontWeight.w600,
                 ),
           );
           tp.paint(

@@ -195,12 +195,12 @@ class SimpleErrorBarChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -1369,10 +1369,7 @@ class _DefaultErrorBarTooltip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(fontWeight: TenunFontWeight.w700),
-              ),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               for (final row in rows)
                 Row(
@@ -1381,7 +1378,7 @@ class _DefaultErrorBarTooltip extends StatelessWidget {
                     SizedBox(width: 48, child: Text(row.label)),
                     Text(
                       row.value,
-                      style: const TextStyle(fontWeight: TenunFontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),

@@ -189,12 +189,12 @@ class SimpleRugPlotChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -724,7 +724,7 @@ class _SimpleRugPlotPainter extends CustomPainter {
       _paintText(
         canvas,
         valueFormatter(value),
-        valueStyle.copyWith(fontWeight: TenunFontWeight.w500),
+        valueStyle.copyWith(fontWeight: FontWeight.w500),
         Offset(x, geometry.plot.bottom + 8),
         TextAlign.center,
         60,
@@ -1217,7 +1217,7 @@ class _DefaultRugPlotTooltip extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: TenunFontWeight.w800,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -1259,7 +1259,7 @@ class _RugTooltipRow extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],

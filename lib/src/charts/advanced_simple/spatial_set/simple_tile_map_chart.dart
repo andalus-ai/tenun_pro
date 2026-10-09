@@ -156,23 +156,23 @@ class SimpleTileMapChart extends StatelessWidget {
             labelStyle ??
             theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 12,
-              fontWeight: TenunFontWeight.w800,
+              fontWeight: FontWeight.w800,
             );
         final resolvedValueStyle =
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
 
         return ChartApiSurface(
@@ -604,7 +604,7 @@ class _SimpleTileMapPainter extends CustomPainter {
         Offset(rect.left + 4, rect.center.dy - (showValues ? 14 : 7)),
         labelStyle.copyWith(
           color: readable.withValues(alpha: drawProgress),
-          fontWeight: TenunFontWeight.w900,
+          fontWeight: FontWeight.w900,
         ),
         maxWidth: maxTextWidth,
         align: TextAlign.center,
@@ -960,12 +960,12 @@ class _DefaultTileMapTooltip extends StatelessWidget {
           style:
               theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onInverseSurface,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ) ??
               TextStyle(
                 color: colorScheme.onInverseSurface,
                 fontSize: 11,
-                fontWeight: TenunFontWeight.w600,
+                fontWeight: FontWeight.w600,
               ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -975,7 +975,7 @@ class _DefaultTileMapTooltip extends StatelessWidget {
                 data.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: TenunFontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               if (data.code != null && data.code!.isNotEmpty) ...[
                 const SizedBox(height: 3),
@@ -987,7 +987,7 @@ class _DefaultTileMapTooltip extends StatelessWidget {
                   const Expanded(child: Text('Value')),
                   Text(
                     formattedValue,
-                    style: const TextStyle(fontWeight: TenunFontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ],
               ),

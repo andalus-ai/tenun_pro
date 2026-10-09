@@ -158,12 +158,12 @@ class SimpleStreamgraphChart extends StatelessWidget {
             valueStyle ??
             theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurface,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             ) ??
             TextStyle(
               color: colorScheme.onSurface,
               fontSize: 11,
-              fontWeight: TenunFontWeight.w700,
+              fontWeight: FontWeight.w700,
             );
         final resolvedPalette = _resolvePalette(
           colorScheme,
@@ -806,7 +806,7 @@ class _SimpleStreamgraphPainter extends CustomPainter {
         canvas,
         name,
         Rect.fromLTWH(dx + 12, y, width, 16),
-        labelStyle.copyWith(color: color, fontWeight: TenunFontWeight.w700),
+        labelStyle.copyWith(color: color, fontWeight: FontWeight.w700),
       );
       dx += width + 18;
       if (dx > geometry.plot.right - 32) {
@@ -1219,7 +1219,7 @@ class _DefaultStreamgraphTooltip extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: TenunFontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 for (final item in items.take(5))
@@ -1248,9 +1248,7 @@ class _DefaultStreamgraphTooltip extends StatelessWidget {
                           mode == SimpleStreamgraphMode.percent
                               ? shareFormatter(item.share)
                               : valueFormatter(item.value),
-                          style: const TextStyle(
-                            fontWeight: TenunFontWeight.w700,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),

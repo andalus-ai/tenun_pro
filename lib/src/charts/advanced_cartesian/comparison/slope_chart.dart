@@ -217,7 +217,7 @@ class _SlopePainter extends ChartPainterBase {
         cols[ci],
         theme.typography.axisLabelStyle.copyWith(
           color: theme.titleColor,
-          fontWeight: TenunFontWeight.w600,
+          fontWeight: FontWeight.w600,
           fontSize: 11,
         ),
       );

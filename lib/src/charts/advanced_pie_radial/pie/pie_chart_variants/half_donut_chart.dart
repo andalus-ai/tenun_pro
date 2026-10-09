@@ -217,7 +217,7 @@ class _HalfDonutPainter extends ChartPainterBase {
           theme.typography.axisLabelStyle.copyWith(
             color: color,
             fontSize: 9.5,
-            fontWeight: TenunFontWeight.w600,
+            fontWeight: FontWeight.w600,
           ),
         );
         tp.paint(canvas, Offset(lx - tp.width / 2, ly - tp.height / 2));
