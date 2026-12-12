@@ -314,7 +314,7 @@ List<String> _tenunEntrypointExportPaths(String entrypoint) {
   final packageRoot = Directory.current.parent.path;
   final packageName = entrypoint == 'tenun_core.dart' ? 'tenun_core' : 'tenun';
   final entrypointFile = File('$packageRoot/$packageName/lib/$entrypoint');
-  final exportPattern = RegExp(r"export\\s+'([^']+)';");
+  final exportPattern = RegExp(r"export\s+'([^']+)';");
   final source = entrypointFile.readAsStringSync();
 
   return [
