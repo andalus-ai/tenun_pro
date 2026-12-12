@@ -15,10 +15,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/tenun
+          ref: main
+          path: _deps/tenun
+      - uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/tenun_core
+          ref: main
+          path: _deps/tenun_core
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+      - name: Resolve against sibling package source checkouts
+        run: |
+          cat > pubspec_overrides.yaml <<'EOF'
+          dependency_overrides:
+            tenun:
+              path: _deps/tenun
+            tenun_core:
+              path: _deps/tenun_core
+          EOF
       - run: flutter pub get
       - name: Check formatting for changed Dart files
         shell: bash
