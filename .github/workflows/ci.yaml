@@ -25,6 +25,11 @@ jobs:
           repository: andalus-ai/tenun_core
           ref: main
           path: _deps/tenun_core
+      - name: Materialize sibling package paths for repository audits
+        run: |
+          mkdir -p ../tenun ../tenun_core
+          cp -a _deps/tenun/. ../tenun/
+          cp -a _deps/tenun_core/. ../tenun_core/
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
