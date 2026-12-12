@@ -321,6 +321,7 @@ List<String> _tenunEntrypointExportPaths(String entrypoint) {
     for (final match in exportPattern.allMatches(source)) match.group(1)!,
   ];
 }
+
 List<String> _tenunProLibraryExportPaths() {
   return _tenunProLibraryDirectivePaths(RegExp(r"export\s+'([^']+)'"));
 }
