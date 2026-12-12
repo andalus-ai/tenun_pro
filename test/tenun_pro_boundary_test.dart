@@ -312,15 +312,15 @@ void main() {
 
 List<String> _tenunEntrypointExportPaths(String entrypoint) {
   final packageRoot = Directory.current.parent.path;
-  final coreFile = File('$packageRoot/tenun/lib/$entrypoint');
-  final exportPattern = RegExp(r"export\s+'([^']+)';");
+  final packageName = entrypoint == 'tenun_core.dart' ? 'tenun_core' : 'tenun';
+  final entrypointFile = File('$packageRoot/$packageName/lib/$entrypoint');
+  final exportPattern = RegExp(r"export\\s+'([^']+)';");
+  final source = entrypointFile.readAsStringSync();
 
   return [
-    for (final match in exportPattern.allMatches(entrypointFile.readAsStringSync()))
-      match.group(1)!,
+    for (final match in exportPattern.allMatches(source)) match.group(1)!,
   ];
 }
-
 List<String> _tenunProLibraryExportPaths() {
   return _tenunProLibraryDirectivePaths(RegExp(r"export\s+'([^']+)'"));
 }
