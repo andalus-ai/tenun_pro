@@ -1,0 +1,25 @@
+# Repository guidance
+
+## Purpose and ownership
+- This repository owns commercial Tenun chart implementations and commercial-only capabilities.
+- Reuse Apache-tier chart APIs and shared contracts from `tenun` and `tenun_core`.
+- Do not copy core chart implementations into Pro.
+- Keep each commercial section independently discoverable through focused entrypoints and registration bundles.
+
+## Dependency and licensing rules
+- Allowed dependencies: `tenun` and `tenun_core`.
+- Pro must never be a dependency of either package.
+- Do not commit local path dependency overrides; published consumers must resolve package dependencies normally.
+- Client-side entitlement checks are product gating, not a security boundary for protected server resources.
+- Keep license validation, entitlement resolution, and chart registration responsibilities separated.
+
+## API and compatibility
+- Keep the broad Pro entrypoint and focused section entrypoints documented.
+- Commercial APIs must not leak into the Apache core entrypoint.
+- Maintain a single source of truth for sections, chart types, entitlements, and entrypoints.
+- Preserve compatibility or document migration for breaking changes.
+
+## Implementation quality
+- Add tests for package boundaries, entrypoints, entitlement policy, and chart registration.
+- Run `dart format --output=none --set-exit-if-changed .`, `dart analyze --fatal-infos`, and `flutter test`.
+- Do not claim validation passed unless the commands were actually run.
