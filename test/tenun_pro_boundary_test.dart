@@ -316,7 +316,7 @@ List<String> _tenunEntrypointExportPaths(String entrypoint) {
   final exportPattern = RegExp(r"export\s+'([^']+)';");
 
   return [
-    for (final match in exportPattern.allMatches(coreFile.readAsStringSync()))
+    for (final match in exportPattern.allMatches(entrypointFile.readAsStringSync()))
       match.group(1)!,
   ];
 }
