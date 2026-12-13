@@ -650,6 +650,7 @@ class _BarRacePainter extends ChartPainterBase {
 
   @override
   bool shouldRepaintChart(covariant _BarRacePainter o) =>
+      o.cfg != cfg ||
       o.renderData != renderData ||
       o.animation != animation ||
       o.frameLabel != frameLabel ||
