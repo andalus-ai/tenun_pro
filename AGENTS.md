@@ -37,5 +37,6 @@
 - Animated Pro charts must honor `MediaQueryData.disableAnimations` through the shared `ChartAnimationPolicy` from `tenun_core`.
 - Reduced motion must not allocate transition or autoplay controllers; render the final transition geometry immediately.
 - Disable automatic playback in reduced-motion mode while retaining accessible manual frame navigation with immediate state changes.
-- Re-evaluate inherited accessibility settings in `didChangeDependencies` and dispose/recreate controllers only when the effective policy changes.
+- Re-evaluate inherited accessibility and `TickerMode` settings in `didChangeDependencies`; dispose/recreate controllers only when the effective motion policy changes.
+- Pause both transition and autoplay controllers with `stop(canceled: false)` when `TickerMode` is disabled, then resume from their current progress when enabled. Never let muted tickers accumulate elapsed time offscreen.
 - Do not duplicate the shared animation policy inside Pro.
