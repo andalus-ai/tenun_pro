@@ -52,7 +52,7 @@ void main() {
       ],
       frameDuration: 200,
       autoPlay: true,
-      showControls: false,
+      showControls: true,
     );
 
     Widget buildChart(bool tickerEnabled) => MaterialApp(
