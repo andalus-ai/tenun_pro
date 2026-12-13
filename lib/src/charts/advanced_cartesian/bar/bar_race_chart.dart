@@ -377,7 +377,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
     if (_playing && cfg.frames.length > 1) {
       _frameTimer?.forward();
     } else {
-      _frameTimer.stop();
+      _frameTimer?.stop();
     }
   }
 
