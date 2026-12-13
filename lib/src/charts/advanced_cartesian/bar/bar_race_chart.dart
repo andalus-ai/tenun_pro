@@ -623,7 +623,7 @@ class _BarRaceRenderData {
   }
 
   void update(double progress) {
-    final t = progress.clamp(0.0, 1.0);
+    final t = progress.clamp(0.0, 1.0).toDouble();
     for (final entry in entries) {
       final from = _fromValues[entry.slot];
       entry.value = from + (_toValues[entry.slot] - from) * t;
