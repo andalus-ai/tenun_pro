@@ -23,3 +23,11 @@
 - Add tests for package boundaries, entrypoints, entitlement policy, and chart registration.
 - Run `dart format --output=none --set-exit-if-changed .`, `dart analyze --fatal-infos`, and `flutter test`.
 - Do not claim validation passed unless the commands were actually run.
+
+
+## Pro Bar Race animation performance
+- Build the category-key union and interpolation buffers only when chart data changes.
+- Keep per-frame interpolation in a fixed render buffer; do not allocate maps, sets, entry lists, or top-N lists during animation ticks.
+- Drive `_BarRacePainter` with `CustomPainter(repaint: animation)`; do not rebuild the widget tree for each transition tick.
+- Sorting the reusable entry buffer is expected because ranking order changes continuously; keep the buffer and entry objects stable.
+- Widget state rebuilds are reserved for discrete frame/control/marker changes, not animation progress.
