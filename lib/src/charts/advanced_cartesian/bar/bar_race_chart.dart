@@ -280,6 +280,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
   Animation<double> _transAnim = const AlwaysStoppedAnimation<double>(1.0);
   AnimationController? _frameTimer;
   bool _motionEnabled = false;
+  bool _tickerModeEnabled = true;
   int _currentFrame = 0;
   Map<String, double> _toValues = {};
   late _BarRaceRenderData _renderData;
@@ -302,6 +303,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncAnimationPolicy();
+    _syncTickerMode();
     _syncMarkerImages();
   }
 
@@ -365,16 +367,24 @@ class _BarRaceState extends State<BarRaceChartWidget>
     _renderData.setTransition(_toValues, nextValues);
     _toValues = nextValues;
     setState(() => _currentFrame = nextFrame);
-    _transCtrl?.forward(from: 0);
+    if (_motionEnabled && _tickerModeEnabled) {
+      _transCtrl?.forward(from: 0);
+    } else {
+      _transCtrl?.value = 1.0;
+    }
     if (_playing && restartTimer && cfg.frames.length > 1) {
-      _frameTimer?.forward(from: 0);
+      if (_tickerModeEnabled) {
+        _frameTimer?.forward(from: 0);
+      } else {
+        _frameTimer?.stop(canceled: false);
+      }
     }
   }
 
   void _togglePlaying() {
     if (!_motionEnabled) return;
     setState(() => _playing = !_playing);
-    if (_playing && cfg.frames.length > 1) {
+    if (_playing && cfg.frames.length > 1 && _tickerModeEnabled) {
       _frameTimer?.forward();
     } else {
       _frameTimer?.stop();
@@ -429,8 +439,33 @@ class _BarRaceState extends State<BarRaceChartWidget>
       if (status == AnimationStatus.completed && _playing) _advanceFrame();
     });
     _playing = cfg.autoPlay;
-    if (_playing && cfg.frames.length > 1) {
+    if (_playing && cfg.frames.length > 1 && _tickerModeEnabled) {
       _frameTimer!.forward();
+    }
+  }
+
+  void _syncTickerMode() {
+    final enabled = TickerMode.of(context);
+    if (enabled == _tickerModeEnabled) return;
+    _tickerModeEnabled = enabled;
+    if (!enabled) {
+      // stop(canceled: false) freezes elapsed progress rather than allowing a
+      // muted ticker to jump forward when its subtree becomes active again.
+      _transCtrl?.stop(canceled: false);
+      _frameTimer?.stop(canceled: false);
+      return;
+    }
+
+    if (!_motionEnabled) return;
+    if (_transCtrl != null && _transCtrl!.value < 1.0) {
+      _transCtrl!.forward();
+    }
+    if (_playing && cfg.frames.length > 1) {
+      if ((_frameTimer?.value ?? 1.0) >= 1.0) {
+        _frameTimer?.forward(from: 0);
+      } else {
+        _frameTimer?.forward();
+      }
     }
   }
 
