@@ -276,9 +276,10 @@ class BarRaceChartWidget extends StatefulWidget {
 
 class _BarRaceState extends State<BarRaceChartWidget>
     with TickerProviderStateMixin {
-  late AnimationController _transCtrl;
-  late Animation<double> _transAnim;
-  late AnimationController _frameTimer;
+  AnimationController? _transCtrl;
+  Animation<double> _transAnim = const AlwaysStoppedAnimation<double>(1.0);
+  AnimationController? _frameTimer;
+  bool _motionEnabled = false;
   int _currentFrame = 0;
   Map<String, double> _toValues = {};
   late _BarRaceRenderData _renderData;
@@ -294,30 +295,13 @@ class _BarRaceState extends State<BarRaceChartWidget>
   void initState() {
     super.initState();
     _dataSignature = ChartDataSignature.fromConfig(cfg).hash;
-    _transCtrl = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: (cfg.frameDuration * 0.8).toInt()),
-    );
-    _transAnim = CurvedAnimation(parent: _transCtrl, curve: Curves.easeInOut);
     _resetRaceState();
-
-    if (cfg.autoPlay && cfg.frames.length > 1) {
-      _frameTimer = AnimationController(
-        vsync: this,
-        duration: Duration(milliseconds: cfg.frameDuration),
-      );
-      _frameTimer.addStatusListener((s) {
-        if (s == AnimationStatus.completed && _playing) _advanceFrame();
-      });
-      _frameTimer.forward();
-    } else {
-      _frameTimer = AnimationController(vsync: this, duration: Duration.zero);
-    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncAnimationPolicy();
     _syncMarkerImages();
   }
 
@@ -327,24 +311,26 @@ class _BarRaceState extends State<BarRaceChartWidget>
     final nextSignature = ChartDataSignature.fromConfig(cfg).hash;
     if (nextSignature != _dataSignature) {
       _dataSignature = nextSignature;
-      _transCtrl.duration = Duration(
-        milliseconds: (cfg.frameDuration * 0.8).toInt(),
-      );
-      _frameTimer.duration = Duration(milliseconds: cfg.frameDuration);
       _resetRaceState();
       _syncMarkerImages();
-      _transCtrl.forward(from: 0);
-      if (_playing && cfg.frames.length > 1) {
-        _frameTimer.forward(from: 0);
-      } else {
-        _frameTimer.stop();
+      if (_motionEnabled) {
+        _transCtrl?.duration = Duration(
+          milliseconds: (cfg.frameDuration * 0.8).toInt(),
+        );
+        _frameTimer?.duration = Duration(milliseconds: cfg.frameDuration);
+        _transCtrl?.forward(from: 0);
+        if (_playing && cfg.frames.length > 1) {
+          _frameTimer?.forward(from: 0);
+        } else {
+          _frameTimer?.stop();
+        }
       }
     }
   }
 
   void _resetRaceState() {
     _currentFrame = 0;
-    _playing = cfg.autoPlay;
+    _playing = _motionEnabled && cfg.autoPlay;
     final keys = <String>{};
     for (final frame in cfg.frames) {
       keys.addAll(frame.values.keys);
@@ -363,7 +349,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
     if (cfg.frames.isEmpty) return;
     if (!cfg.loop && _currentFrame >= cfg.frames.length - 1) {
       setState(() => _playing = false);
-      _frameTimer.stop();
+      _frameTimer?.stop();
       return;
     }
     final nextFrame = (_currentFrame + 1) % cfg.frames.length;
@@ -379,16 +365,17 @@ class _BarRaceState extends State<BarRaceChartWidget>
     _renderData.setTransition(_toValues, nextValues);
     _toValues = nextValues;
     setState(() => _currentFrame = nextFrame);
-    _transCtrl.forward(from: 0);
+    _transCtrl?.forward(from: 0);
     if (_playing && restartTimer && cfg.frames.length > 1) {
-      _frameTimer.forward(from: 0);
+      _frameTimer?.forward(from: 0);
     }
   }
 
   void _togglePlaying() {
+    if (!_motionEnabled) return;
     setState(() => _playing = !_playing);
     if (_playing && cfg.frames.length > 1) {
-      _frameTimer.forward();
+      _frameTimer?.forward();
     } else {
       _frameTimer.stop();
     }
@@ -404,6 +391,47 @@ class _BarRaceState extends State<BarRaceChartWidget>
 
   void _restartRace() {
     _goToFrame(0, restartTimer: _playing);
+  }
+
+  void _syncAnimationPolicy() {
+    final requested = ChartAnimationPolicy.resolveForContext(
+      context,
+      requested: ChartAnimationPreset.grow,
+    );
+    final shouldAnimate = requested.type != ChartAnimationType.none &&
+        requested.duration > Duration.zero;
+    if (shouldAnimate == _motionEnabled) return;
+
+    _motionEnabled = shouldAnimate;
+    _transCtrl?.dispose();
+    _transCtrl = null;
+    _frameTimer?.dispose();
+    _frameTimer = null;
+
+    if (!shouldAnimate) {
+      // Reduced motion displays the final geometry and disables automatic
+      // playback. Manual frame navigation remains available and is immediate.
+      _transAnim = const AlwaysStoppedAnimation<double>(1.0);
+      _playing = false;
+      return;
+    }
+
+    _transCtrl = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: (cfg.frameDuration * 0.8).toInt()),
+    );
+    _transAnim = CurvedAnimation(parent: _transCtrl!, curve: Curves.easeInOut);
+    _frameTimer = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: cfg.frameDuration),
+    );
+    _frameTimer!.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _playing) _advanceFrame();
+    });
+    _playing = cfg.autoPlay;
+    if (_playing && cfg.frames.length > 1) {
+      _frameTimer!.forward();
+    }
   }
 
   void _syncMarkerImages() {
@@ -457,8 +485,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
   @override
   void dispose() {
     _releaseMarkerImageListeners();
-    _transCtrl.dispose();
-    _frameTimer.dispose();
+    _transCtrl?.dispose();
+    _frameTimer?.dispose();
     super.dispose();
   }
 
@@ -526,7 +554,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
               IconButton(
                 tooltip: _playing ? 'Pause race' : 'Play race',
                 visualDensity: VisualDensity.compact,
-                onPressed: _togglePlaying,
+                onPressed: _motionEnabled ? _togglePlaying : null,
                 icon: Icon(
                   _playing ? Icons.pause_circle : Icons.play_circle,
                   size: 28,
