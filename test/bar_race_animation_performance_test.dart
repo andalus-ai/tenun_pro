@@ -33,12 +33,10 @@ void main() {
     );
 
     expect(find.text('Frame: 2024'), findsOneWidget);
-    final chartPaint = find.descendant(
-      of: find.byType(BarRaceChartWidget),
-      matching: find.byType(CustomPaint),
+    final playButton = tester.widget<IconButton>(
+      find.byTooltip('Play race'),
     );
-    final painter = tester.widget<CustomPaint>(chartPaint).painter;
-    expect(painter, isA<_BarRacePainter>());
+    expect(playButton.onPressed, isNull);
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Frame: 2024'), findsOneWidget);
     expect(tester.takeException(), isNull);
