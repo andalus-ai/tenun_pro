@@ -39,10 +39,21 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    await tester.pump(const Duration(milliseconds: 90));
+    // The frame timer triggers a discrete state update, then the tween runs.
+    await tester.pump(const Duration(milliseconds: 310));
     expect(tester.takeException(), isNull);
 
-    await tester.pump(const Duration(milliseconds: 240));
+    final chartPaint = find.descendant(
+      of: find.byType(BarRaceChartWidget),
+      matching: find.byType(CustomPaint),
+    );
+    final transitionPainter =
+        tester.widget<CustomPaint>(chartPaint).painter;
+
+    await tester.pump(const Duration(milliseconds: 80));
+    final painterDuringTick =
+        tester.widget<CustomPaint>(chartPaint).painter;
+    expect(identical(transitionPainter, painterDuringTick), isTrue);
     expect(tester.takeException(), isNull);
 
     await tester.pump(const Duration(milliseconds: 180));
