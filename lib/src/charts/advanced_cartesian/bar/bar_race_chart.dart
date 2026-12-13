@@ -582,9 +582,10 @@ class _BarRaceState extends State<BarRaceChartWidget>
 
 class _BarRaceRenderEntry {
   final String key;
+  final int slot;
   double value = 0;
 
-  _BarRaceRenderEntry(this.key);
+  _BarRaceRenderEntry(this.key, this.slot);
 }
 
 int _compareBarRaceRenderEntries(
@@ -602,7 +603,7 @@ class _BarRaceRenderData {
   _BarRaceRenderData(List<String> keys)
     : entries = List<_BarRaceRenderEntry>.generate(
         keys.length,
-        (index) => _BarRaceRenderEntry(keys[index]),
+        (index) => _BarRaceRenderEntry(keys[index], index),
         growable: false,
       ),
       _fromValues = List<double>.filled(keys.length, 0, growable: false),
@@ -622,10 +623,10 @@ class _BarRaceRenderData {
   }
 
   void update(double progress) {
-    for (var index = 0; index < entries.length; index++) {
-      final from = _fromValues[index];
-      entries[index].value =
-          from + (_toValues[index] - from) * progress.clamp(0.0, 1.0);
+    final t = progress.clamp(0.0, 1.0);
+    for (final entry in entries) {
+      final from = _fromValues[entry.slot];
+      entry.value = from + (_toValues[entry.slot] - from) * t;
     }
     entries.sort(_compareBarRaceRenderEntries);
   }
