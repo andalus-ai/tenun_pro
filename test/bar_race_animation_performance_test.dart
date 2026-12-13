@@ -3,6 +3,79 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun_pro/tenun_pro.dart';
 
 void main() {
+  testWidgets('bar race honors reduced motion without autoplay or tickers', (
+    tester,
+  ) async {
+    final config = BarRaceChartConfig(
+      frames: const [
+        BarRaceFrame(label: '2024', values: {'Alpha': 10}),
+        BarRaceFrame(label: '2025', values: {'Alpha': 20}),
+      ],
+      frameDuration: 200,
+      autoPlay: true,
+      loop: true,
+      showControls: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: SizedBox(
+              width: 640,
+              height: 360,
+              child: BarRaceChartWidget(config: config),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Frame: 2024'), findsOneWidget);
+    final chartPaint = find.descendant(
+      of: find.byType(BarRaceChartWidget),
+      matching: find.byType(CustomPaint),
+    );
+    final painter = tester.widget<CustomPaint>(chartPaint).painter;
+    expect(painter, isA<_BarRacePainter>());
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Frame: 2024'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bar race manual navigation is immediate under reduced motion', (
+    tester,
+  ) async {
+    final config = BarRaceChartConfig(
+      frames: const [
+        BarRaceFrame(label: '2024', values: {'Alpha': 10}),
+        BarRaceFrame(label: '2025', values: {'Alpha': 20}),
+      ],
+      autoPlay: true,
+      showControls: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: SizedBox(
+              width: 640,
+              height: 360,
+              child: BarRaceChartWidget(config: config),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Next frame'));
+    await tester.pump();
+    expect(find.text('Frame: 2025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('bar race renders buffered transitions across changing category sets', (
     tester,
   ) async {
