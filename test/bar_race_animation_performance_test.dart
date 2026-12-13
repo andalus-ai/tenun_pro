@@ -42,6 +42,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('bar race pauses autoplay while its TickerMode is disabled', (
+    tester,
+  ) async {
+    final config = BarRaceChartConfig(
+      frames: const [
+        BarRaceFrame(label: '2024', values: {'Alpha': 10}),
+        BarRaceFrame(label: '2025', values: {'Alpha': 20}),
+      ],
+      frameDuration: 200,
+      autoPlay: true,
+      showControls: false,
+    );
+
+    Widget buildChart(bool tickerEnabled) => MaterialApp(
+      home: TickerMode(
+        enabled: tickerEnabled,
+        child: Scaffold(
+          body: SizedBox(
+            width: 640,
+            height: 360,
+            child: BarRaceChartWidget(config: config),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildChart(false));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+
+    // The disabled subtree has not advanced; enabling it resumes the timer.
+    await tester.pumpWidget(buildChart(true));
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(find.text('Frame: 2025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('bar race manual navigation is immediate under reduced motion', (
     tester,
   ) async {
