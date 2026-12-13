@@ -280,8 +280,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
   late Animation<double> _transAnim;
   late AnimationController _frameTimer;
   int _currentFrame = 0;
-  Map<String, double> _fromValues = {};
   Map<String, double> _toValues = {};
+  late _BarRaceRenderData _renderData;
   bool _playing = true;
   late String _dataSignature;
   Map<String, ui.Image> _markerImages = {};
@@ -299,8 +299,6 @@ class _BarRaceState extends State<BarRaceChartWidget>
       duration: Duration(milliseconds: (cfg.frameDuration * 0.8).toInt()),
     );
     _transAnim = CurvedAnimation(parent: _transCtrl, curve: Curves.easeInOut);
-    _transCtrl.addListener(() => setState(() {}));
-
     _resetRaceState();
 
     if (cfg.autoPlay && cfg.frames.length > 1) {
@@ -347,12 +345,17 @@ class _BarRaceState extends State<BarRaceChartWidget>
   void _resetRaceState() {
     _currentFrame = 0;
     _playing = cfg.autoPlay;
+    final keys = <String>{};
+    for (final frame in cfg.frames) {
+      keys.addAll(frame.values.keys);
+    }
+    _renderData = _BarRaceRenderData(keys.toList(growable: false));
     if (cfg.frames.isNotEmpty) {
-      _toValues = Map.from(cfg.frames[0].values);
-      _fromValues = Map.from(_toValues);
+      _toValues = Map<String, double>.from(cfg.frames[0].values);
+      _renderData.setTransition(_toValues, _toValues);
     } else {
       _toValues = {};
-      _fromValues = {};
+      _renderData.setTransition(const {}, const {});
     }
   }
 
@@ -372,11 +375,10 @@ class _BarRaceState extends State<BarRaceChartWidget>
     final nextFrame = cfg.loop
         ? index % cfg.frames.length
         : index.clamp(0, cfg.frames.length - 1);
-    setState(() {
-      _fromValues = Map.from(_toValues);
-      _toValues = Map.from(cfg.frames[nextFrame].values);
-      _currentFrame = nextFrame;
-    });
+    final nextValues = cfg.frames[nextFrame].values;
+    _renderData.setTransition(_toValues, nextValues);
+    _toValues = nextValues;
+    setState(() => _currentFrame = nextFrame);
     _transCtrl.forward(from: 0);
     if (_playing && restartTimer && cfg.frames.length > 1) {
       _frameTimer.forward(from: 0);
@@ -460,23 +462,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
     super.dispose();
   }
 
-  Map<String, double> get _interpolatedValues {
-    final t = _transAnim.value;
-    final keys = {..._fromValues.keys, ..._toValues.keys};
-    return {
-      for (final k in keys)
-        k:
-            (_fromValues[k] ?? 0) +
-            ((_toValues[k] ?? 0) - (_fromValues[k] ?? 0)) * t,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
-    final vals = _interpolatedValues;
-    final sorted = vals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final top = sorted.take(cfg.maxBars).toList();
     final frameLabel = cfg.frames.isNotEmpty
         ? cfg.frames[_currentFrame].label
         : '';
@@ -499,7 +486,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
               size: Size.infinite,
               painter: _BarRacePainter(
                 cfg: cfg,
-                entries: top,
+                renderData: _renderData,
+                animation: _transAnim,
                 frameLabel: frameLabel,
                 markerImages: _markerImages,
                 dataSignature: _dataSignature,
@@ -592,30 +580,88 @@ class _BarRaceState extends State<BarRaceChartWidget>
   }
 }
 
+class _BarRaceRenderEntry {
+  final String key;
+  final int slot;
+  double value = 0;
+
+  _BarRaceRenderEntry(this.key, this.slot);
+}
+
+int _compareBarRaceRenderEntries(
+  _BarRaceRenderEntry a,
+  _BarRaceRenderEntry b,
+) => b.value.compareTo(a.value);
+
+/// Fixed-key interpolation buffer reused for every animation tick.
+class _BarRaceRenderData {
+  final List<_BarRaceRenderEntry> entries;
+  final List<double> _fromValues;
+  final List<double> _toValues;
+  final Map<String, int> _indexByKey;
+
+  _BarRaceRenderData(List<String> keys)
+    : entries = List<_BarRaceRenderEntry>.generate(
+        keys.length,
+        (index) => _BarRaceRenderEntry(keys[index], index),
+        growable: false,
+      ),
+      _fromValues = List<double>.filled(keys.length, 0, growable: false),
+      _toValues = List<double>.filled(keys.length, 0, growable: false),
+      _indexByKey = {
+        for (var index = 0; index < keys.length; index++) keys[index]: index,
+      };
+
+  void setTransition(
+    Map<String, double> fromValues,
+    Map<String, double> toValues,
+  ) {
+    for (final entry in _indexByKey.entries) {
+      _fromValues[entry.value] = fromValues[entry.key] ?? 0;
+      _toValues[entry.value] = toValues[entry.key] ?? 0;
+    }
+  }
+
+  void update(double progress) {
+    final t = progress.clamp(0.0, 1.0).toDouble();
+    for (final entry in entries) {
+      final from = _fromValues[entry.slot];
+      entry.value = from + (_toValues[entry.slot] - from) * t;
+    }
+    entries.sort(_compareBarRaceRenderEntries);
+  }
+}
+
 class _BarRacePainter extends ChartPainterBase {
   final BarRaceChartConfig cfg;
-  final List<MapEntry<String, double>> entries;
+  final _BarRaceRenderData renderData;
+  final Animation<double> animation;
   final String frameLabel;
   final Map<String, ui.Image> markerImages;
   final String dataSignature;
   _BarRacePainter({
     required this.cfg,
-    required this.entries,
+    required this.renderData,
+    required this.animation,
     required this.frameLabel,
     required this.markerImages,
     required this.dataSignature,
-  }) : super(theme: cfg.theme);
+  }) : super(theme: cfg.theme, repaint: animation);
 
   @override
   bool shouldRepaintChart(covariant _BarRacePainter o) =>
-      o.entries != entries ||
+      o.cfg != cfg ||
+      o.renderData != renderData ||
+      o.animation != animation ||
       o.frameLabel != frameLabel ||
       o.markerImages != markerImages ||
       o.dataSignature != dataSignature;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (entries.isEmpty) return;
+    if (cfg.maxBars <= 0 || renderData.entries.isEmpty) return;
+    renderData.update(animation.value);
+    final entries = renderData.entries;
     const padL = 8.0, padR = 16.0, padT = 8.0, padB = 16.0;
     const valueW = 52.0;
     final hasMarkers = cfg.markers.isNotEmpty;
@@ -623,7 +669,7 @@ class _BarRacePainter extends ChartPainterBase {
     final labelW = hasMarkers ? 144.0 : 110.0;
     final labelTextW = math.max(40.0, labelW - markerW);
     final plotW = size.width - padL - padR - labelW - valueW;
-    final n = entries.length;
+    final n = math.min(cfg.maxBars, entries.length).toInt();
     final rowH = (size.height - padT - padB) / n;
     final barH = rowH * 0.62;
     final maxVal = entries.first.value;
