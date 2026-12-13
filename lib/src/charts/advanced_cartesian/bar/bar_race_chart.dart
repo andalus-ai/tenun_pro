@@ -668,7 +668,7 @@ class _BarRacePainter extends ChartPainterBase {
     final labelW = hasMarkers ? 144.0 : 110.0;
     final labelTextW = math.max(40.0, labelW - markerW);
     final plotW = size.width - padL - padR - labelW - valueW;
-    final n = math.min(cfg.maxBars, entries.length);
+    final n = math.min(cfg.maxBars, entries.length).toInt();
     final rowH = (size.height - padT - padB) / n;
     final barH = rowH * 0.62;
     final maxVal = entries.first.value;
