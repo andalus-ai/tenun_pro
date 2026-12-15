@@ -202,7 +202,6 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
-}
 
 
   testWidgets('bar race pauses autoplay while host visibility is false', (
