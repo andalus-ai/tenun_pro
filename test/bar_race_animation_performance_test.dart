@@ -203,3 +203,136 @@ void main() {
     }
   });
 }
+
+
+  testWidgets('bar race pauses autoplay while host visibility is false', (
+    tester,
+  ) async {
+    final visibility = ValueNotifier<bool>(false);
+    final config = BarRaceChartConfig(
+      frames: const [
+        BarRaceFrame(label: '2024', values: {'Alpha': 10}),
+        BarRaceFrame(label: '2025', values: {'Alpha': 20}),
+      ],
+      frameDuration: 200,
+      autoPlay: true,
+      showControls: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 640,
+            height: 360,
+            child: BarRaceChartWidget(
+              config: config,
+              visibilityListenable: visibility,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Frame: 2024'), findsOneWidget);
+
+    visibility.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(find.text('Frame: 2025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    visibility.dispose();
+  });
+
+  testWidgets('host visibility cannot resume race while TickerMode is disabled', (
+    tester,
+  ) async {
+    final visibility = ValueNotifier<bool>(false);
+    final config = BarRaceChartConfig(
+      frames: const [
+        BarRaceFrame(label: '2024', values: {'Alpha': 10}),
+        BarRaceFrame(label: '2025', values: {'Alpha': 20}),
+      ],
+      frameDuration: 200,
+      autoPlay: true,
+      showControls: true,
+    );
+
+    Widget buildChart(bool tickerEnabled) => MaterialApp(
+      home: TickerMode(
+        enabled: tickerEnabled,
+        child: Scaffold(
+          body: SizedBox(
+            width: 640,
+            height: 360,
+            child: BarRaceChartWidget(
+              config: config,
+              visibilityListenable: visibility,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildChart(false));
+    visibility.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Frame: 2024'), findsOneWidget);
+
+    await tester.pumpWidget(buildChart(true));
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(find.text('Frame: 2025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    visibility.dispose();
+  });
+
+  testWidgets('bar race rebinds host visibility notifier and detaches on dispose', (
+    tester,
+  ) async {
+    final firstVisibility = ValueNotifier<bool>(true);
+    final nextVisibility = ValueNotifier<bool>(false);
+    final config = BarRaceChartConfig(
+      frames: const [
+        BarRaceFrame(label: '2024', values: {'Alpha': 10}),
+        BarRaceFrame(label: '2025', values: {'Alpha': 20}),
+      ],
+      frameDuration: 200,
+      autoPlay: true,
+      showControls: true,
+    );
+
+    Widget buildChart(ValueListenable<bool> visibility) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 640,
+          height: 360,
+          child: BarRaceChartWidget(
+            config: config,
+            visibilityListenable: visibility,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildChart(firstVisibility));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpWidget(buildChart(nextVisibility));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Frame: 2024'), findsOneWidget);
+
+    nextVisibility.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(find.text('Frame: 2025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    firstVisibility.dispose();
+    nextVisibility.dispose();
+  });
+}
