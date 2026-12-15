@@ -40,3 +40,12 @@
 - Re-evaluate inherited accessibility and `TickerMode` settings in `didChangeDependencies`; dispose/recreate controllers only when the effective motion policy changes.
 - Pause both transition and autoplay controllers with `stop(canceled: false)` when `TickerMode` is disabled, then resume from their current progress when enabled. Never let muted tickers accumulate elapsed time offscreen.
 - Do not duplicate the shared animation policy inside Pro.
+
+
+## Host-controlled Pro Bar Race visibility
+- `BarRaceChartWidget` accepts an optional host-owned `ValueListenable<bool>` visibility signal; pass it when a dashboard, tab, sliver, or viewport knows whether the chart is visible.
+- Host visibility and `TickerMode` are independent gates. Resume transition and autoplay only when both are active and reduced motion permits animation.
+- Pause both controllers with `stop(canceled: false)` so hidden time is not consumed and current progress is preserved.
+- Subscribe to host visibility only while motion is enabled; detach when reduced motion disables animation, when the notifier changes, and during disposal.
+- Keep the signal optional: static/reduced-motion charts must not allocate animation controllers or subscribe to visibility notifications.
+- The host owns the notifier lifecycle. Do not dispose a notifier supplied by the caller.
