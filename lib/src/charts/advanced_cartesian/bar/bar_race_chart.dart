@@ -269,7 +269,16 @@ class BarRaceChartConfig extends BaseChartConfig {
 
 class BarRaceChartWidget extends StatefulWidget {
   final BarRaceChartConfig config;
-  const BarRaceChartWidget({super.key, required this.config});
+
+  /// Optional host visibility signal for pausing offscreen autoplay/transition.
+  /// The host owns the listenable and must dispose it when no longer needed.
+  final ValueListenable<bool>? visibilityListenable;
+
+  const BarRaceChartWidget({
+    super.key,
+    required this.config,
+    this.visibilityListenable,
+  });
   @override
   State<BarRaceChartWidget> createState() => _BarRaceState();
 }
@@ -281,6 +290,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
   AnimationController? _frameTimer;
   bool _motionEnabled = false;
   bool _tickerModeEnabled = true;
+  ValueListenable<bool>? _visibilityListenable;
+  bool _hostVisible = true;
   int _currentFrame = 0;
   Map<String, double> _toValues = {};
   late _BarRaceRenderData _renderData;
@@ -297,6 +308,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
     super.initState();
     _dataSignature = ChartDataSignature.fromConfig(cfg).hash;
     _resetRaceState();
+    _syncVisibilitySubscription();
   }
 
   @override
@@ -311,6 +323,10 @@ class _BarRaceState extends State<BarRaceChartWidget>
   void didUpdateWidget(BarRaceChartWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     final nextSignature = ChartDataSignature.fromConfig(cfg).hash;
+    if (!identical(oldWidget.visibilityListenable, widget.visibilityListenable)) {
+      _syncVisibilitySubscription();
+      _syncPlaybackLifecycle();
+    }
     if (nextSignature != _dataSignature) {
       _dataSignature = nextSignature;
       _resetRaceState();
@@ -320,8 +336,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
           milliseconds: (cfg.frameDuration * 0.8).toInt(),
         );
         _frameTimer?.duration = Duration(milliseconds: cfg.frameDuration);
-        _transCtrl?.forward(from: 0);
-        if (_playing && cfg.frames.length > 1) {
+        if (_lifecycleActive) _transCtrl?.forward(from: 0);
+        if (_playing && cfg.frames.length > 1 && _lifecycleActive) {
           _frameTimer?.forward(from: 0);
         } else {
           _frameTimer?.stop();
@@ -367,13 +383,13 @@ class _BarRaceState extends State<BarRaceChartWidget>
     _renderData.setTransition(_toValues, nextValues);
     _toValues = nextValues;
     setState(() => _currentFrame = nextFrame);
-    if (_motionEnabled && _tickerModeEnabled) {
+    if (_motionEnabled && _lifecycleActive) {
       _transCtrl?.forward(from: 0);
     } else {
       _transCtrl?.value = 1.0;
     }
     if (_playing && restartTimer && cfg.frames.length > 1) {
-      if (_tickerModeEnabled) {
+      if (_lifecycleActive) {
         _frameTimer?.forward(from: 0);
       } else {
         _frameTimer?.stop(canceled: false);
@@ -384,7 +400,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
   void _togglePlaying() {
     if (!_motionEnabled) return;
     setState(() => _playing = !_playing);
-    if (_playing && cfg.frames.length > 1 && _tickerModeEnabled) {
+    if (_playing && cfg.frames.length > 1 && _lifecycleActive) {
       _frameTimer?.forward();
     } else {
       _frameTimer?.stop();
@@ -413,6 +429,7 @@ class _BarRaceState extends State<BarRaceChartWidget>
     if (shouldAnimate == _motionEnabled) return;
 
     _motionEnabled = shouldAnimate;
+    _syncVisibilitySubscription();
     _transCtrl?.dispose();
     _transCtrl = null;
     _frameTimer?.dispose();
@@ -439,24 +456,38 @@ class _BarRaceState extends State<BarRaceChartWidget>
       if (status == AnimationStatus.completed && _playing) _advanceFrame();
     });
     _playing = cfg.autoPlay;
-    if (_playing && cfg.frames.length > 1 && _tickerModeEnabled) {
+    if (_playing && cfg.frames.length > 1 && _lifecycleActive) {
       _frameTimer!.forward();
     }
   }
 
-  void _syncTickerMode() {
-    final enabled = TickerMode.of(context);
-    if (enabled == _tickerModeEnabled) return;
-    _tickerModeEnabled = enabled;
-    if (!enabled) {
-      // stop(canceled: false) freezes elapsed progress rather than allowing a
-      // muted ticker to jump forward when its subtree becomes active again.
+  bool get _lifecycleActive =>
+      _motionEnabled && _tickerModeEnabled && _hostVisible;
+
+  void _syncVisibilitySubscription() {
+    final next = _motionEnabled ? widget.visibilityListenable : null;
+    if (identical(next, _visibilityListenable)) {
+      _hostVisible = next?.value ?? true;
+      return;
+    }
+    _visibilityListenable?.removeListener(_handleVisibilityChanged);
+    _visibilityListenable = next;
+    _hostVisible = next?.value ?? true;
+    _visibilityListenable?.addListener(_handleVisibilityChanged);
+  }
+
+  void _handleVisibilityChanged() {
+    _hostVisible = _visibilityListenable?.value ?? true;
+    _syncPlaybackLifecycle();
+  }
+
+  void _syncPlaybackLifecycle() {
+    if (!_motionEnabled) return;
+    if (!_lifecycleActive) {
       _transCtrl?.stop(canceled: false);
       _frameTimer?.stop(canceled: false);
       return;
     }
-
-    if (!_motionEnabled) return;
     if (_transCtrl != null && _transCtrl!.value < 1.0) {
       _transCtrl!.forward();
     }
@@ -467,6 +498,15 @@ class _BarRaceState extends State<BarRaceChartWidget>
         _frameTimer?.forward();
       }
     }
+  }
+
+  void _syncTickerMode() {
+    final enabled = TickerMode.of(context);
+    if (enabled == _tickerModeEnabled) return;
+    _tickerModeEnabled = enabled;
+    // TickerMode and host visibility are independent gates. Neither may
+    // resume the chart while the other remains inactive.
+    _syncPlaybackLifecycle();
   }
 
   void _syncMarkerImages() {
@@ -519,6 +559,8 @@ class _BarRaceState extends State<BarRaceChartWidget>
 
   @override
   void dispose() {
+    _visibilityListenable?.removeListener(_handleVisibilityChanged);
+    _visibilityListenable = null;
     _releaseMarkerImageListeners();
     _transCtrl?.dispose();
     _frameTimer?.dispose();
