@@ -109,10 +109,14 @@ lease. Release leases after the paint lifecycle that uses them.
 ## Stateful progressive tile layer
 
 `GlobeRasterTileLayer` is the stateful composition layer around the selector,
-image cache, and mesh renderer. It accepts the current `GlobeCamera`, an
-application-owned `GlobeRasterImageCache`, and an optional child for vector or
-chart overlays. Place it behind the vector globe overlay and pass the same
-camera to both so the raster and vector geometry remain aligned.
+image cache, and mesh renderer. It accepts an application-owned
+`GlobeRasterImageCache` and either a `GlobeCamera` snapshot or a shared
+`GlobeCameraController`. For interactive composition, pass the same controller
+to both `GlobeRasterTileLayer` and `GlobeChartWidget`; gestures then update one
+camera state and both layers repaint from it. Set `GlobeChartConfig.showOcean`
+to false and `showBackground` to false on the vector overlay so its geographic
+layers remain transparent above the raster basemap. A child can contain vector
+or chart overlays.
 
 The layer selects a bounded tile set after layout, loads tiles with a bounded
 worker pool, and repaints as each decoded lease arrives. Tiles that remain in
