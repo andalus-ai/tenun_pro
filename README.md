@@ -197,7 +197,7 @@ business AI/ML surfaces so future source moves can stay deliberate.
 
 ## 3D Earth Globe
 
-Tenun Pro also provides an interactive orthographic Earth globe with an
+Tenun Pro also provides an interactive perspective-projected 3D Earth globe with an
 independent geospatial layer pipeline. Import the focused entrypoint when an
 application only needs the globe:
 
@@ -218,8 +218,9 @@ final globe = GlobeChartWidget(
 
 Layers are immutable and independently control visibility, opacity, and
 rendering order. The initial Canvas renderer supports graticules, geographic
-polygons, great-circle arcs, point markers, labels, atmosphere, and drag
-rotation. It is a standalone widget in this release; a dedicated
+polygons, great-circle arcs, point markers, labels, atmosphere, configurable lighting, and camera controls
+for rotation, pinch zoom, tilt, and roll. The Canvas renderer is software-projected
+3D (not yet a GPU mesh backend). It is a standalone widget in this release; a dedicated
 `ChartType.globe` registry integration is intentionally deferred until the
 matching enum/parser change is available in `tenun_core`. The existing 2D
 `choropleth` chart remains unchanged.
