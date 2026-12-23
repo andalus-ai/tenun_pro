@@ -22,7 +22,8 @@ import 'globe_tiles.dart';
 class GlobeRasterTileLayer extends StatefulWidget {
   const GlobeRasterTileLayer({
     super.key,
-    required this.camera,
+    this.camera,
+    this.cameraController,
     required this.cache,
     this.child,
     this.maxTiles = 128,
@@ -32,10 +33,13 @@ class GlobeRasterTileLayer extends StatefulWidget {
     this.fallbackZoom,
     this.backgroundColor = const Color(0xFF071321),
     this.onTileError,
-  });
+  }) : assert(camera != null || cameraController != null);
 
-  /// Must track the camera used by the globe overlay in [child].
-  final GlobeCamera camera;
+  /// Used when no shared [cameraController] is supplied.
+  final GlobeCamera? camera;
+
+  /// Pass the same controller to [GlobeChartWidget] to follow live gestures.
+  final GlobeCameraController? cameraController;
   final GlobeRasterImageCache cache;
   final Widget? child;
   final int maxTiles;
@@ -59,14 +63,28 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
   bool _refreshScheduled = false;
   Size? _pendingSize;
 
+  GlobeCamera get _camera => widget.cameraController?.camera ?? widget.camera!;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.cameraController?.addListener(_handleCameraChanged);
+  }
+
   @override
   void didUpdateWidget(covariant GlobeRasterTileLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.cameraController, widget.cameraController)) {
+      oldWidget.cameraController?.removeListener(_handleCameraChanged);
+      widget.cameraController?.addListener(_handleCameraChanged);
+    }
     if (!identical(oldWidget.cache, widget.cache)) {
       _releaseAll();
       _lastCache = null;
     }
-    if (!_sameCamera(oldWidget.camera, widget.camera) ||
+    final oldCamera = oldWidget.cameraController?.camera ?? oldWidget.camera;
+    if ((oldCamera == null || !_sameCamera(oldCamera, _camera)) ||
+        !identical(oldWidget.cameraController, widget.cameraController) ||
         oldWidget.maxTiles != widget.maxTiles ||
         oldWidget.zoomBias != widget.zoomBias ||
         oldWidget.fallbackZoom != widget.fallbackZoom ||
@@ -76,8 +94,13 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
     }
   }
 
+  void _handleCameraChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    widget.cameraController?.removeListener(_handleCameraChanged);
     _requestGeneration++;
     _releaseAll();
     super.dispose();
@@ -92,7 +115,7 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
           return widget.child ?? const SizedBox.shrink();
         }
         if (_lastSize != size ||
-            !_sameCamera(_lastCamera, widget.camera) ||
+            !_sameCamera(_lastCamera, _camera) ||
             !identical(_lastCache, widget.cache)) {
           _scheduleRefresh(size);
         }
@@ -100,7 +123,7 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
           color: widget.backgroundColor,
           child: CustomPaint(
             painter: _GlobeRasterTilePainter(
-              camera: widget.camera,
+              camera: _camera,
               leases: Map.unmodifiable(_leases),
               subdivisions: widget.subdivisions,
             ),
@@ -126,7 +149,7 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
       _pendingSize = null;
       if (currentSize == null || currentSize.isEmpty) return;
       _lastSize = currentSize;
-      _lastCamera = widget.camera;
+      _lastCamera = _camera;
       _lastCache = widget.cache;
       unawaited(_refresh(currentSize));
     });
@@ -136,7 +159,7 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
     final generation = ++_requestGeneration;
     final metadata = widget.cache.repository.source.metadata;
     final selected = GlobeTileSelector.select(
-      camera: widget.camera,
+      camera: _camera,
       viewport: size,
       source: metadata,
       maxTiles: widget.maxTiles,
