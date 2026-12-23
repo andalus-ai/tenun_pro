@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show Size;
+import 'dart:ui' show Offset, Size;
 
 import 'globe_chart.dart';
 import 'globe_tiles.dart';
@@ -66,7 +66,7 @@ abstract final class GlobeTileSelector {
           longitude < 180.0;
           longitude += longitudeStep) {
         final projected = _project(
-          GlobeCoordinate(latitude: latitude.clamp(-90.0, 90.0), longitude: longitude),
+          GlobeCoordinate(latitude: latitude.clamp(-90.0, 90.0).toDouble(), longitude: longitude),
           camera,
           center,
           radius,
@@ -91,7 +91,7 @@ abstract final class GlobeTileSelector {
     }
 
     final target = GlobeTileMath.fromGeographic(
-      latitude: camera.latitude.clamp(-90.0, 90.0),
+      latitude: camera.latitude.clamp(-90.0, 90.0).toDouble(),
       longitude: _normalizeLongitude(camera.longitude),
       zoom: zoom,
     );
