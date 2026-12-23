@@ -106,18 +106,39 @@ triangles. The caller supplies the same projection used by the globe, clips the
 canvas to the sphere boundary, schedules tile acquisition, and owns each image
 lease. Release leases after the paint lifecycle that uses them.
 
-This renderer is a first usable raster-texture path, not a full tile-layer
-widget. It does not own network loading, request scheduling, persistent cache,
-GPU shader compilation, elevation, or offline-pack policy. The existing vector
-layers remain available as a lightweight fallback and can be composed above
-the raster mesh.
+## Stateful progressive tile layer
+
+`GlobeRasterTileLayer` is the stateful composition layer around the selector,
+image cache, and mesh renderer. It accepts the current `GlobeCamera`, an
+application-owned `GlobeRasterImageCache`, and an optional child for vector or
+chart overlays. Place it behind the vector globe overlay and pass the same
+camera to both so the raster and vector geometry remain aligned.
+
+The layer selects a bounded tile set after layout, loads tiles with a bounded
+worker pool, and repaints as each decoded lease arrives. Tiles that remain in
+the selected set are reused across camera updates; obsolete leases are released
+and late results from superseded requests are discarded and released. A
+configurable fallback zoom allows applications to limit ancestor fallback
+work. Tile failures can be observed through `onTileError` without coupling the
+chart to a logging or notification package.
+
+The widget never disposes the supplied cache. The application owns the source,
+network policy, credentials, cache limits, and cache disposal. The widget owns
+only the leases it acquires. Keep `maxTiles`, `maxConcurrentLoads`, and mesh
+subdivisions bounded for mobile devices. The current selector is a sampling
+estimate, so a future refinement can improve exact edge coverage and
+antimeridian handling without changing the source/cache contracts.
+
+The raster layer is a composable primitive rather than a modification to the
+existing vector-only `GlobeChartWidget` constructor. This keeps existing
+applications source-compatible and lets consumers opt into raster imagery.
 
 ## Planned extensions
 
-1. Add a stateful raster tile layer that coordinates selection, loading,
-   progressive repaint, and lease lifecycle.
+1. Improve exact tile coverage, antimeridian seam splitting, and request
+   prioritization near the viewport boundary.
 2. Add elevation providers, terrain relief, and vertical datum metadata.
-3. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
+3. Add polygon hole rendering and spatial indexing.
 4. Add choropleth, heatmap, weather, satellite, and terrain layers.
 5. Add picking/hover callbacks, camera inertia, and a public camera controller.
 6. Add an optional high-detail GPU backend without changing public data models.
