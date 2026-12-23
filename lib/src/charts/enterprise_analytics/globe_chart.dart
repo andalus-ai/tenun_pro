@@ -49,6 +49,36 @@ class GlobeArc {
   final double opacity;
 }
 
+/// Projected coordinate exposed to custom layer painters.
+@immutable
+class GlobeProjectedPoint {
+  const GlobeProjectedPoint({required this.position, required this.isVisible});
+
+  final Offset position;
+  final bool isVisible;
+}
+
+typedef GlobeLayerPainter = void Function(
+  Canvas canvas,
+  Size size,
+  GlobeProjectedPoint Function(GlobeCoordinate coordinate) project,
+);
+
+/// User-defined Canvas layer. The callback receives the same orthographic
+/// projection used by built-in layers and can be composed at any z-index.
+@immutable
+class GlobeCustomLayer extends GlobeLayer {
+  const GlobeCustomLayer({
+    required super.id,
+    required this.painter,
+    super.visible = true,
+    super.opacity = 1,
+    super.zIndex = 50,
+  });
+
+  final GlobeLayerPainter painter;
+}
+
 /// Base contract for independently composable globe layers.
 ///
 /// The renderer sorts layers by [zIndex], then paints visible layers in order.
@@ -350,6 +380,16 @@ class _GlobePainter extends CustomPainter {
           _paintArcs(canvas, projection, layer);
         case GlobePointLayer():
           _paintPoints(canvas, projection, layer);
+        case GlobeCustomLayer():
+          layer.painter(canvas, size, (coordinate) {
+            final projected = projection.project(coordinate);
+            return GlobeProjectedPoint(
+              position: projected.$1,
+              isVisible: projected.$2 >= 0,
+            );
+          });
+        default:
+          break;
       }
       canvas.restore();
     }
