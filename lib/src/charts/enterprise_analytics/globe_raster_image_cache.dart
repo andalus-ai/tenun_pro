@@ -156,7 +156,7 @@ class GlobeRasterImageCache {
         resolvedTile: candidate,
         image: entry.image,
         sourceRect: sourceRect,
-        release: () => _release(candidate.cacheKey(_metadata.id), entry),
+        _release: () => _release(candidate.cacheKey(_metadata.id), entry),
       );
     }
     return null;
