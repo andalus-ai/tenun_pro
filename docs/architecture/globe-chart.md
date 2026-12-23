@@ -50,15 +50,32 @@ a tile provider. Applications own source licensing, network policy, caching,
 and offline storage. This keeps the chart package usable in offline-first
 applications and prevents accidental dependency on a proprietary basemap.
 
+## Raster tile source foundation
+
+`GlobeTileMath` converts WGS84 positions to canonical XYZ Web Mercator tile
+coordinates and computes geographic tile bounds. Polar coordinates are clamped
+to the Web Mercator latitude limit. Tile matrix coordinates are validated.
+
+`GlobeRasterTileSource` is the provider boundary. A source declares its id,
+name, attribution, optional license, zoom range, tile size, and XYZ/TMS scheme;
+applications implement tile loading and own network policy and credentials.
+`GlobeTileRepository` validates requests, converts canonical XYZ y values to a
+provider's TMS y convention, optionally reads/writes an application-provided
+`GlobeTileCache`, and coalesces concurrent requests for the same tile.
+
+This milestone intentionally stops at tile addressing and byte retrieval. It
+does not introduce a default provider, HTTP dependency, persistent cache,
+texture projection, or offline-pack format. Attribution is explicit metadata
+so consuming applications can display provider credits in their map UI.
+
 ## Planned extensions
 
-1. Add raster/texture and elevation providers behind explicit data-source
-   contracts, including tile addressing, cache policy, attribution, and offline
-   pack support.
-2. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
-3. Add choropleth, heatmap, weather, satellite, and terrain layers.
-4. Add picking/hover callbacks, camera inertia, and a public camera controller.
-5. Add optional high-detail GPU rendering without changing public data models.
+1. Add a raster texture layer and map tile-to-sphere UV projection.
+2. Add elevation providers, terrain relief, and vertical datum metadata.
+3. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
+4. Add choropleth, heatmap, weather, satellite, and terrain layers.
+5. Add picking/hover callbacks, camera inertia, and a public camera controller.
+6. Add optional high-detail GPU rendering without changing public data models.
 
 ## Performance rules
 
