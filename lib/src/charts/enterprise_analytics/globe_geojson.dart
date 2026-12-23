@@ -193,22 +193,27 @@ GlobeGeoJsonFeature _parseFeature(Object? value, String fallbackId) {
     switch (geometryType) {
       case 'Point':
         points.add(_coordinate(coordinates));
+        break;
       case 'MultiPoint':
         for (final item in _asList(coordinates, 'MultiPoint.coordinates')) {
           points.add(_coordinate(item));
         }
+        break;
       case 'LineString':
         lines.add(_line(coordinates, 'LineString.coordinates'));
+        break;
       case 'MultiLineString':
         for (final item in _asList(coordinates, 'MultiLineString.coordinates')) {
           lines.add(_line(item, 'MultiLineString line'));
         }
+        break;
       case 'Polygon':
         final rings = _rings(coordinates, 'Polygon.coordinates');
         if (rings.isNotEmpty) {
           polygons.add(rings.first);
           holes.add(rings.skip(1).toList());
         }
+        break;
       case 'MultiPolygon':
         for (final polygon in _asList(coordinates, 'MultiPolygon.coordinates')) {
           final rings = _rings(polygon, 'MultiPolygon polygon');
@@ -217,11 +222,13 @@ GlobeGeoJsonFeature _parseFeature(Object? value, String fallbackId) {
             holes.add(rings.skip(1).toList());
           }
         }
+        break;
       case 'GeometryCollection':
         final geometries = geometry['geometries'];
         for (final item in _asList(geometries, 'GeometryCollection.geometries')) {
           parseGeometry(item);
         }
+        break;
       default:
         throw FormatException('Unsupported GeoJSON geometry type: $geometryType.');
     }
