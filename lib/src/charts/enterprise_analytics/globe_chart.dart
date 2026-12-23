@@ -261,12 +261,11 @@ class GlobeChartConfig {
   final List<GlobeLayer> layers;
 }
 
-/// Interactive orthographic 3D Earth globe with composable data layers.
+/// Interactive perspective-projected 3D Earth globe with composable layers.
 ///
-/// This first renderer is intentionally dependency-light and uses Flutter's
-/// Canvas API. It provides globe rotation, horizon clipping, graticules,
-/// polygons, point markers, and great-circle arcs without requiring a map
-/// tile service or a native 3D runtime.
+/// The dependency-light Canvas renderer provides camera rotation, tilt, roll,
+/// pinch zoom, horizon clipping, graticules, polygons, points, and great-circle
+/// arcs without requiring a map tile service or native 3D runtime.
 class GlobeChartWidget extends StatefulWidget {
   const GlobeChartWidget({super.key, required this.config});
 
@@ -279,6 +278,8 @@ class GlobeChartWidget extends StatefulWidget {
 class _GlobeChartWidgetState extends State<GlobeChartWidget> {
   late GlobeCamera _camera;
   double _startZoom = 1;
+  double _startTilt = 0;
+  double _startRoll = 0;
 
   @override
   void initState() {
@@ -324,13 +325,28 @@ class _GlobeChartWidgetState extends State<GlobeChartWidget> {
         if (!widget.config.allowRotation) return globe;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onScaleStart: (_) => _startZoom = _camera.zoom,
+          onScaleStart: (_) {
+            _startZoom = _camera.zoom;
+            _startTilt = _camera.tilt;
+            _startRoll = _camera.roll;
+          },
           onScaleUpdate: (details) {
             setState(() {
               _camera = _camera.copyWith(
-                longitude: (_camera.longitude - details.focalPointDelta.dx * .3) % 360,
-                latitude: (_camera.latitude + details.focalPointDelta.dy * .3)
-                    .clamp(-89.0, 89.0),
+                longitude: details.pointerCount > 1
+                    ? _camera.longitude
+                    : (_camera.longitude - details.focalPointDelta.dx * .3) % 360,
+                latitude: details.pointerCount > 1
+                    ? _camera.latitude
+                    : (_camera.latitude + details.focalPointDelta.dy * .3)
+                        .clamp(-89.0, 89.0),
+                tilt: details.pointerCount > 1
+                    ? (_startTilt + details.focalPointDelta.dy * .35)
+                        .clamp(-70.0, 70.0)
+                    : _camera.tilt,
+                roll: details.pointerCount > 1
+                    ? _startRoll + details.rotation * 180 / math.pi
+                    : _camera.roll,
                 zoom: (_startZoom * details.scale).clamp(.65, 2.8),
               );
             });
@@ -409,7 +425,8 @@ class _GlobePainter extends CustomPainter {
       radius: radius,
       camera: camera,
     );
-    final sphereRect = Rect.fromCircle(center: center, radius: radius);
+    final zoomedRadius = radius * camera.zoom.clamp(.65, 2.8);
+    final sphereRect = Rect.fromCircle(center: center, radius: zoomedRadius);
 
     if (config.showAtmosphere) {
       final atmosphere = Paint()
@@ -422,9 +439,9 @@ class _GlobePainter extends CustomPainter {
           ],
           stops: const [0, .88, .96, 1],
         ).createShader(
-          Rect.fromCircle(center: center, radius: radius * 1.12),
+          Rect.fromCircle(center: center, radius: zoomedRadius * 1.12),
         );
-      canvas.drawCircle(center, radius * 1.12, atmosphere);
+      canvas.drawCircle(center, zoomedRadius * 1.12, atmosphere);
     }
 
     final spherePaint = Paint()
@@ -438,7 +455,7 @@ class _GlobePainter extends CustomPainter {
         ],
         stops: const [0, .72, 1],
       ).createShader(sphereRect);
-    canvas.drawCircle(center, radius, spherePaint);
+    canvas.drawCircle(center, zoomedRadius, spherePaint);
 
     canvas.save();
     canvas.clipPath(Path()..addOval(sphereRect));
@@ -476,7 +493,7 @@ class _GlobePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1
       ..color = config.atmosphereColor.withValues(alpha: .55);
-    canvas.drawCircle(center, radius, rim);
+    canvas.drawCircle(center, zoomedRadius, rim);
   }
 
   void _paintGraticule(
