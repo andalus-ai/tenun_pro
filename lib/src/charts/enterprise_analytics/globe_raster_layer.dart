@@ -57,6 +57,7 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
   GlobeCamera? _lastCamera;
   GlobeRasterImageCache? _lastCache;
   bool _refreshScheduled = false;
+  Size? _pendingSize;
 
   @override
   void didUpdateWidget(covariant GlobeRasterTileLayer oldWidget) {
@@ -69,6 +70,7 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
         oldWidget.maxTiles != widget.maxTiles ||
         oldWidget.zoomBias != widget.zoomBias ||
         oldWidget.fallbackZoom != widget.fallbackZoom ||
+        oldWidget.maxConcurrentLoads != widget.maxConcurrentLoads ||
         !identical(oldWidget.cache, widget.cache)) {
       _scheduleRefresh();
     }
@@ -86,6 +88,9 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
+        if (!size.width.isFinite || !size.height.isFinite) {
+          return widget.child ?? const SizedBox.shrink();
+        }
         if (_lastSize != size ||
             !_sameCamera(_lastCamera, widget.camera) ||
             !identical(_lastCache, widget.cache)) {
@@ -107,12 +112,15 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
   }
 
   void _scheduleRefresh([Size? size]) {
-    if (_refreshScheduled || !mounted) return;
+    if (!mounted) return;
+    if (size != null) _pendingSize = size;
+    if (_refreshScheduled) return;
     _refreshScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshScheduled = false;
       if (!mounted) return;
-      final currentSize = size ?? _lastSize;
+      final currentSize = _pendingSize ?? _lastSize;
+      _pendingSize = null;
       if (currentSize == null || currentSize.isEmpty) return;
       _lastSize = currentSize;
       _lastCamera = widget.camera;
