@@ -19,67 +19,6 @@ class _FakeTileSource implements GlobeRasterTileSource {
     await Future<void>.delayed(const Duration(milliseconds: 5));
     return Uint8List.fromList([1, 2, 3]);
   }
-
-  group('GlobeMemoryTileCache', () {
-    test('evicts least-recently-used entries within the entry budget', () async {
-      final cache = GlobeMemoryTileCache(maxEntries: 2, maxBytes: 100);
-      await cache.write('a', Uint8List.fromList([1]));
-      await cache.write('b', Uint8List.fromList([2]));
-      expect(await cache.read('a'), [1]); // Touch a; b becomes least recent.
-      await cache.write('c', Uint8List.fromList([3]));
-
-      expect(await cache.read('a'), [1]);
-      expect(await cache.read('b'), isNull);
-      expect(await cache.read('c'), [3]);
-      expect(cache.length, 2);
-      expect(cache.residentBytes, 2);
-    });
-
-    test('enforces byte budget and skips oversized entries', () async {
-      final cache = GlobeMemoryTileCache(maxEntries: 10, maxBytes: 4);
-      await cache.write('a', Uint8List.fromList([1, 2, 3]));
-      await cache.write('b', Uint8List.fromList([4, 5, 6]));
-
-      expect(await cache.read('a'), isNull);
-      expect(await cache.read('b'), [4, 5, 6]);
-      expect(cache.residentBytes, 3);
-
-      await cache.write('oversized', Uint8List(5));
-      expect(await cache.read('oversized'), isNull);
-      expect(cache.residentBytes, 3);
-    });
-
-    test('uses defensive copies and supports remove and clear', () async {
-      final cache = GlobeMemoryTileCache(maxEntries: 4, maxBytes: 32);
-      final input = Uint8List.fromList([7, 8]);
-      await cache.write('tile', input);
-      input[0] = 99;
-
-      final firstRead = (await cache.read('tile'))!;
-      expect(firstRead, [7, 8]);
-      firstRead[1] = 99;
-      expect(await cache.read('tile'), [7, 8]);
-
-      expect(await cache.remove('tile'), isTrue);
-      expect(await cache.remove('tile'), isFalse);
-      await cache.write('another', Uint8List.fromList([1, 2, 3]));
-      await cache.clear();
-      expect(cache.length, 0);
-      expect(cache.residentBytes, 0);
-    });
-
-    test('rejects non-positive cache limits', () {
-      expect(
-        () => GlobeMemoryTileCache(maxEntries: 0),
-        throwsArgumentError,
-      );
-      expect(
-        () => GlobeMemoryTileCache(maxBytes: 0),
-        throwsArgumentError,
-      );
-    });
-  });
-
 }
 
 class _FakeTileCache implements GlobeTileCache {
@@ -218,6 +157,66 @@ void main() {
           const GlobeTileCoordinate(zoom: 5, x: 0, y: 0),
         ),
         throwsRangeError,
+      );
+    });
+  });
+
+  group('GlobeMemoryTileCache', () {
+    test('evicts least-recently-used entries within the entry budget', () async {
+      final cache = GlobeMemoryTileCache(maxEntries: 2, maxBytes: 100);
+      await cache.write('a', Uint8List.fromList([1]));
+      await cache.write('b', Uint8List.fromList([2]));
+      expect(await cache.read('a'), [1]);
+      await cache.write('c', Uint8List.fromList([3]));
+
+      expect(await cache.read('a'), [1]);
+      expect(await cache.read('b'), isNull);
+      expect(await cache.read('c'), [3]);
+      expect(cache.length, 2);
+      expect(cache.residentBytes, 2);
+    });
+
+    test('enforces byte budget and skips oversized entries', () async {
+      final cache = GlobeMemoryTileCache(maxEntries: 10, maxBytes: 4);
+      await cache.write('a', Uint8List.fromList([1, 2, 3]));
+      await cache.write('b', Uint8List.fromList([4, 5, 6]));
+
+      expect(await cache.read('a'), isNull);
+      expect(await cache.read('b'), [4, 5, 6]);
+      expect(cache.residentBytes, 3);
+
+      await cache.write('oversized', Uint8List(5));
+      expect(await cache.read('oversized'), isNull);
+      expect(cache.residentBytes, 3);
+    });
+
+    test('uses defensive copies and supports remove and clear', () async {
+      final cache = GlobeMemoryTileCache(maxEntries: 4, maxBytes: 32);
+      final input = Uint8List.fromList([7, 8]);
+      await cache.write('tile', input);
+      input[0] = 99;
+
+      final firstRead = (await cache.read('tile'))!;
+      expect(firstRead, [7, 8]);
+      firstRead[1] = 99;
+      expect(await cache.read('tile'), [7, 8]);
+
+      expect(await cache.remove('tile'), isTrue);
+      expect(await cache.remove('tile'), isFalse);
+      await cache.write('another', Uint8List.fromList([1, 2, 3]));
+      await cache.clear();
+      expect(cache.length, 0);
+      expect(cache.residentBytes, 0);
+    });
+
+    test('rejects non-positive cache limits', () {
+      expect(
+        () => GlobeMemoryTileCache(maxEntries: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => GlobeMemoryTileCache(maxBytes: 0),
+        throwsArgumentError,
       );
     });
   });
