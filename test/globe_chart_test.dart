@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tenun_pro/tenun_pro.dart';
 import 'package:tenun_pro/tenun_pro_globe.dart';
 
 void main() {
@@ -64,6 +63,23 @@ void main() {
       await tester.drag(find.byType(GlobeChartWidget), const Offset(40, 12));
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    test('accepts custom canvas layers', () {
+      final custom = GlobeCustomLayer(
+        id: 'custom-overlay',
+        painter: (canvas, size, project) {
+          final point = project(
+            const GlobeCoordinate(latitude: 0, longitude: 0),
+          );
+          if (point.isVisible) {
+            canvas.drawCircle(point.position, 2, Paint());
+          }
+        },
+      );
+
+      final config = GlobeChartConfig(layers: [custom]);
+      expect(config.layers.single, same(custom));
     });
 
     test('supports independently hidden layers', () {
