@@ -221,6 +221,34 @@ class GlobeCamera {
   );
 }
 
+/// Shared camera state for synchronizing the interactive globe and its layers.
+///
+/// Pass the same controller to [GlobeChartWidget] and [GlobeRasterTileLayer].
+/// The controller is application-owned; dispose it when the owning feature is
+/// disposed.
+class GlobeCameraController extends ChangeNotifier {
+  GlobeCameraController([GlobeCamera initialCamera = const GlobeCamera()])
+      : _camera = initialCamera;
+
+  GlobeCamera _camera;
+
+  GlobeCamera get camera => _camera;
+
+  void update(GlobeCamera next) {
+    if (_sameCamera(_camera, next)) return;
+    _camera = next;
+    notifyListeners();
+  }
+
+  static bool _sameCamera(GlobeCamera a, GlobeCamera b) =>
+      a.latitude == b.latitude &&
+      a.longitude == b.longitude &&
+      a.tilt == b.tilt &&
+      a.roll == b.roll &&
+      a.zoom == b.zoom &&
+      a.perspective == b.perspective;
+}
+
 /// Globe presentation and layer composition.
 @immutable
 class GlobeChartConfig {
@@ -267,9 +295,17 @@ class GlobeChartConfig {
 /// pinch zoom, horizon clipping, graticules, polygons, points, and great-circle
 /// arcs without requiring a map tile service or native 3D runtime.
 class GlobeChartWidget extends StatefulWidget {
-  const GlobeChartWidget({super.key, required this.config});
+  const GlobeChartWidget({
+    super.key,
+    required this.config,
+    this.cameraController,
+  });
 
   final GlobeChartConfig config;
+  final GlobeCameraController? cameraController;
+
+  /// Optional shared camera. When supplied, this widget reads and updates it
+  /// instead of keeping a private camera state.
 
   @override
   State<GlobeChartWidget> createState() => _GlobeChartWidgetState();
@@ -284,20 +320,39 @@ class _GlobeChartWidgetState extends State<GlobeChartWidget> {
   @override
   void initState() {
     super.initState();
-    _camera = _initialCamera(widget.config);
+    _camera = widget.cameraController?.camera ?? _initialCamera(widget.config);
+    widget.cameraController?.addListener(_handleCameraChanged);
   }
 
   @override
   void didUpdateWidget(covariant GlobeChartWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.config.initialLatitude != widget.config.initialLatitude ||
-        oldWidget.config.initialLongitude != widget.config.initialLongitude ||
-        oldWidget.config.initialTilt != widget.config.initialTilt ||
-        oldWidget.config.initialRoll != widget.config.initialRoll ||
-        oldWidget.config.initialZoom != widget.config.initialZoom ||
-        oldWidget.config.perspective != widget.config.perspective) {
+    if (!identical(oldWidget.cameraController, widget.cameraController)) {
+      oldWidget.cameraController?.removeListener(_handleCameraChanged);
+      widget.cameraController?.addListener(_handleCameraChanged);
+      _camera = widget.cameraController?.camera ?? _initialCamera(widget.config);
+      return;
+    }
+    if (widget.cameraController == null &&
+        (oldWidget.config.initialLatitude != widget.config.initialLatitude ||
+         oldWidget.config.initialLongitude != widget.config.initialLongitude ||
+         oldWidget.config.initialTilt != widget.config.initialTilt ||
+         oldWidget.config.initialRoll != widget.config.initialRoll ||
+         oldWidget.config.initialZoom != widget.config.initialZoom ||
+         oldWidget.config.perspective != widget.config.perspective)) {
       _camera = _initialCamera(widget.config);
     }
+  }
+
+  void _handleCameraChanged() {
+    if (!mounted || widget.cameraController == null) return;
+    setState(() => _camera = widget.cameraController!.camera);
+  }
+
+  @override
+  void dispose() {
+    widget.cameraController?.removeListener(_handleCameraChanged);
+    super.dispose();
   }
 
   GlobeCamera _initialCamera(GlobeChartConfig config) => GlobeCamera(
@@ -331,25 +386,28 @@ class _GlobeChartWidgetState extends State<GlobeChartWidget> {
             _startRoll = _camera.roll;
           },
           onScaleUpdate: (details) {
-            setState(() {
-              _camera = _camera.copyWith(
-                longitude: details.pointerCount > 1
-                    ? _camera.longitude
-                    : (_camera.longitude - details.focalPointDelta.dx * .3) % 360,
-                latitude: details.pointerCount > 1
-                    ? _camera.latitude
-                    : (_camera.latitude + details.focalPointDelta.dy * .3)
-                        .clamp(-89.0, 89.0).toDouble(),
-                tilt: details.pointerCount > 1
-                    ? (_startTilt + details.focalPointDelta.dy * .35)
-                        .clamp(-70.0, 70.0).toDouble()
-                    : _camera.tilt,
-                roll: details.pointerCount > 1
-                    ? _startRoll + details.rotation * 180 / math.pi
-                    : _camera.roll,
-                zoom: (_startZoom * details.scale).clamp(.65, 2.8).toDouble(),
-              );
-            });
+            final next = _camera.copyWith(
+              longitude: details.pointerCount > 1
+                  ? _camera.longitude
+                  : (_camera.longitude - details.focalPointDelta.dx * .3) % 360,
+              latitude: details.pointerCount > 1
+                  ? _camera.latitude
+                  : (_camera.latitude + details.focalPointDelta.dy * .3)
+                      .clamp(-89.0, 89.0).toDouble(),
+              tilt: details.pointerCount > 1
+                  ? (_startTilt + details.focalPointDelta.dy * .35)
+                      .clamp(-70.0, 70.0).toDouble()
+                  : _camera.tilt,
+              roll: details.pointerCount > 1
+                  ? _startRoll + details.rotation * 180 / math.pi
+                  : _camera.roll,
+              zoom: (_startZoom * details.scale).clamp(.65, 2.8).toDouble(),
+            );
+            if (widget.cameraController != null) {
+              widget.cameraController!.update(next);
+            } else {
+              setState(() => _camera = next);
+            }
           },
           child: globe,
         );
