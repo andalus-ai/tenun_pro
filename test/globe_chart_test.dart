@@ -3,6 +3,55 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun_pro/tenun_pro_globe.dart';
 
 void main() {
+  group('Globe chart camera', () {
+    test('camera copyWith preserves and updates independent axes', () {
+      const camera = GlobeCamera(
+        latitude: -6,
+        longitude: 107,
+        tilt: 18,
+        roll: 4,
+        zoom: 1.4,
+        perspective: .2,
+      );
+      final next = camera.copyWith(zoom: 2);
+
+      expect(next.latitude, -6);
+      expect(next.longitude, 107);
+      expect(next.tilt, 18);
+      expect(next.roll, 4);
+      expect(next.zoom, 2);
+      expect(next.perspective, .2);
+    });
+
+    testWidgets('renders configured tilt, roll, zoom and perspective', (tester) async {
+      final config = GlobeChartConfig(
+        initialLatitude: -6,
+        initialLongitude: 107,
+        initialTilt: 18,
+        initialRoll: 4,
+        initialZoom: 1.25,
+        perspective: .2,
+        layers: const [GlobeGraticuleLayer()],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 420,
+              height: 420,
+              child: GlobeChartWidget(config: config),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(GlobeChartWidget), const Offset(24, 8));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Globe chart layers', () {
     test('orders layers by z-index without mutating caller list', () {
       final points = GlobePointLayer(
