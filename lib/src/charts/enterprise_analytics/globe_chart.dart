@@ -181,6 +181,46 @@ class GlobePolygonLayer extends GlobeLayer {
   final List<GlobePolygon> polygons;
 }
 
+/// Camera pose for the globe's 3D projection.
+///
+/// Latitude/longitude select the geographic point facing the viewer. Tilt and
+/// roll rotate the projected sphere around the camera axes. Zoom is clamped
+/// by the widget to keep the globe within a useful interactive range.
+@immutable
+class GlobeCamera {
+  const GlobeCamera({
+    this.latitude = 15,
+    this.longitude = 105,
+    this.tilt = 0,
+    this.roll = 0,
+    this.zoom = 1,
+    this.perspective = .12,
+  });
+
+  final double latitude;
+  final double longitude;
+  final double tilt;
+  final double roll;
+  final double zoom;
+  final double perspective;
+
+  GlobeCamera copyWith({
+    double? latitude,
+    double? longitude,
+    double? tilt,
+    double? roll,
+    double? zoom,
+    double? perspective,
+  }) => GlobeCamera(
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    tilt: tilt ?? this.tilt,
+    roll: roll ?? this.roll,
+    zoom: zoom ?? this.zoom,
+    perspective: perspective ?? this.perspective,
+  );
+}
+
 /// Globe presentation and layer composition.
 @immutable
 class GlobeChartConfig {
@@ -191,6 +231,11 @@ class GlobeChartConfig {
     this.atmosphereColor = const Color(0xFF48B9FF),
     this.initialLatitude = 15,
     this.initialLongitude = 105,
+    this.initialTilt = 0,
+    this.initialRoll = 0,
+    this.initialZoom = 1,
+    this.perspective = .12,
+    this.lightAlignment = const Alignment(-.28, -.32),
     this.showAtmosphere = true,
     this.allowRotation = true,
     this.showBackground = true,
@@ -205,6 +250,11 @@ class GlobeChartConfig {
   final Color atmosphereColor;
   final double initialLatitude;
   final double initialLongitude;
+  final double initialTilt;
+  final double initialRoll;
+  final double initialZoom;
+  final double perspective;
+  final Alignment lightAlignment;
   final bool showAtmosphere;
   final bool allowRotation;
   final bool showBackground;
@@ -227,25 +277,36 @@ class GlobeChartWidget extends StatefulWidget {
 }
 
 class _GlobeChartWidgetState extends State<GlobeChartWidget> {
-  late double _latitude;
-  late double _longitude;
+  late GlobeCamera _camera;
+  double _startZoom = 1;
 
   @override
   void initState() {
     super.initState();
-    _latitude = widget.config.initialLatitude;
-    _longitude = widget.config.initialLongitude;
+    _camera = _initialCamera(widget.config);
   }
 
   @override
   void didUpdateWidget(covariant GlobeChartWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.config.initialLatitude != widget.config.initialLatitude ||
-        oldWidget.config.initialLongitude != widget.config.initialLongitude) {
-      _latitude = widget.config.initialLatitude;
-      _longitude = widget.config.initialLongitude;
+        oldWidget.config.initialLongitude != widget.config.initialLongitude ||
+        oldWidget.config.initialTilt != widget.config.initialTilt ||
+        oldWidget.config.initialRoll != widget.config.initialRoll ||
+        oldWidget.config.initialZoom != widget.config.initialZoom ||
+        oldWidget.config.perspective != widget.config.perspective) {
+      _camera = _initialCamera(widget.config);
     }
   }
+
+  GlobeCamera _initialCamera(GlobeChartConfig config) => GlobeCamera(
+    latitude: config.initialLatitude,
+    longitude: config.initialLongitude,
+    tilt: config.initialTilt,
+    roll: config.initialRoll,
+    zoom: config.initialZoom,
+    perspective: config.perspective,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -254,8 +315,8 @@ class _GlobeChartWidgetState extends State<GlobeChartWidget> {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
         final painter = _GlobePainter(
           config: widget.config,
-          centerLatitude: _latitude,
-          centerLongitude: _longitude,
+          camera: _camera,
+          lightAlignment: widget.config.lightAlignment,
         );
         final globe = RepaintBoundary(
           child: CustomPaint(size: size, painter: painter),
@@ -263,11 +324,15 @@ class _GlobeChartWidgetState extends State<GlobeChartWidget> {
         if (!widget.config.allowRotation) return globe;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPanUpdate: (details) {
+          onScaleStart: (_) => _startZoom = _camera.zoom,
+          onScaleUpdate: (details) {
             setState(() {
-              _longitude = (_longitude - details.delta.dx * .35) % 360;
-              _latitude = (_latitude + details.delta.dy * .35)
-                  .clamp(-85.0, 85.0);
+              _camera = _camera.copyWith(
+                longitude: (_camera.longitude - details.focalPointDelta.dx * .3) % 360,
+                latitude: (_camera.latitude + details.focalPointDelta.dy * .3)
+                    .clamp(-89.0, 89.0),
+                zoom: (_startZoom * details.scale).clamp(.65, 2.8),
+              );
             });
           },
           child: globe,
@@ -281,20 +346,18 @@ class _GlobeProjection {
   const _GlobeProjection({
     required this.center,
     required this.radius,
-    required this.centerLatitude,
-    required this.centerLongitude,
+    required this.camera,
   });
 
   final Offset center;
   final double radius;
-  final double centerLatitude;
-  final double centerLongitude;
+  final GlobeCamera camera;
 
   (Offset, double) project(GlobeCoordinate coordinate) {
     final lat = coordinate.latitude * math.pi / 180;
     final lon = coordinate.longitude * math.pi / 180;
-    final lat0 = centerLatitude * math.pi / 180;
-    final lon0 = centerLongitude * math.pi / 180;
+    final lat0 = camera.latitude * math.pi / 180;
+    final lon0 = camera.longitude * math.pi / 180;
     final deltaLon = lon - lon0;
     final cosLat = math.cos(lat);
     final x = cosLat * math.sin(deltaLon);
@@ -302,20 +365,35 @@ class _GlobeProjection {
         math.sin(lat0) * cosLat * math.cos(deltaLon);
     final z = math.sin(lat0) * math.sin(lat) +
         math.cos(lat0) * cosLat * math.cos(deltaLon);
-    return (Offset(center.dx + radius * x, center.dy - radius * y), z);
+
+    // Rotate the globe around camera X (tilt), then camera Z (roll).
+    final tilt = camera.tilt * math.pi / 180;
+    final roll = camera.roll * math.pi / 180;
+    final tiltedY = y * math.cos(tilt) - z * math.sin(tilt);
+    final tiltedZ = y * math.sin(tilt) + z * math.cos(tilt);
+    final rolledX = x * math.cos(roll) - tiltedY * math.sin(roll);
+    final rolledY = x * math.sin(roll) + tiltedY * math.cos(roll);
+    final perspective = camera.perspective.clamp(0.0, .35);
+    final depthScale = 1 / (1 - tiltedZ * perspective);
+    final projectedRadius = radius * camera.zoom.clamp(.65, 2.8) * depthScale;
+    return (
+      Offset(center.dx + projectedRadius * rolledX,
+          center.dy - projectedRadius * rolledY),
+      tiltedZ,
+    );
   }
 }
 
 class _GlobePainter extends CustomPainter {
   const _GlobePainter({
     required this.config,
-    required this.centerLatitude,
-    required this.centerLongitude,
+    required this.camera,
+    required this.lightAlignment,
   });
 
   final GlobeChartConfig config;
-  final double centerLatitude;
-  final double centerLongitude;
+  final GlobeCamera camera;
+  final Alignment lightAlignment;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -329,8 +407,7 @@ class _GlobePainter extends CustomPainter {
     final projection = _GlobeProjection(
       center: center,
       radius: radius,
-      centerLatitude: centerLatitude,
-      centerLongitude: centerLongitude,
+      camera: camera,
     );
     final sphereRect = Rect.fromCircle(center: center, radius: radius);
 
@@ -352,7 +429,7 @@ class _GlobePainter extends CustomPainter {
 
     final spherePaint = Paint()
       ..shader = RadialGradient(
-        center: const Alignment(-.28, -.32),
+        center: lightAlignment,
         radius: 1.05,
         colors: [
           Color.lerp(config.oceanColor, Colors.white, .12)!,
@@ -596,6 +673,11 @@ class _GlobePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GlobePainter oldDelegate) =>
       oldDelegate.config != config ||
-      oldDelegate.centerLatitude != centerLatitude ||
-      oldDelegate.centerLongitude != centerLongitude;
+      oldDelegate.camera.latitude != camera.latitude ||
+      oldDelegate.camera.longitude != camera.longitude ||
+      oldDelegate.camera.tilt != camera.tilt ||
+      oldDelegate.camera.roll != camera.roll ||
+      oldDelegate.camera.zoom != camera.zoom ||
+      oldDelegate.camera.perspective != camera.perspective ||
+      oldDelegate.lightAlignment != lightAlignment;
 }
