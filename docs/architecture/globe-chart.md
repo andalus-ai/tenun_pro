@@ -116,10 +116,14 @@ lease. Release leases after the paint lifecycle that uses them.
 ## Stateful progressive tile layer
 
 `GlobeRasterTileLayer` is the stateful composition layer around the selector,
-image cache, and mesh renderer. It accepts the current `GlobeCamera`, an
-application-owned `GlobeRasterImageCache`, and an optional child for vector or
-chart overlays. Place it behind the vector globe overlay and pass the same
-camera to both so the raster and vector geometry remain aligned.
+image cache, and mesh renderer. It accepts an application-owned
+`GlobeRasterImageCache` and either a `GlobeCamera` snapshot or a shared
+`GlobeCameraController`. For interactive composition, pass the same controller
+to both `GlobeRasterTileLayer` and `GlobeChartWidget`; gestures then update one
+camera state and both layers repaint from it. Set `GlobeChartConfig.showOcean`
+to false and `showBackground` to false on the vector overlay so its geographic
+layers remain transparent above the raster basemap. A child can contain vector
+or chart overlays.
 
 The layer selects a bounded tile set after layout, loads tiles with a bounded
 worker pool, and repaints as each decoded lease arrives. Tiles that remain in
@@ -136,9 +140,9 @@ subdivisions bounded for mobile devices. The current selector is a sampling
 estimate, so a future refinement can improve exact edge coverage and
 antimeridian handling without changing the source/cache contracts.
 
-The raster layer is a composable primitive rather than a modification to the
-existing vector-only `GlobeChartWidget` constructor. This keeps existing
-applications source-compatible and lets consumers opt into raster imagery.
+The raster layer is an opt-in composable primitive. The optional shared camera
+controller and `showOcean` switch preserve source compatibility for existing
+applications while allowing raster and vector rendering to follow one camera.
 
 ## Planned extensions
 
@@ -147,7 +151,7 @@ applications source-compatible and lets consumers opt into raster imagery.
 2. Add elevation providers, terrain relief, and vertical datum metadata.
 3. Add polygon hole rendering and spatial indexing.
 4. Add choropleth, heatmap, weather, satellite, and terrain layers.
-5. Add picking/hover callbacks, camera inertia, and a public camera controller.
+5. Add picking/hover callbacks and camera inertia.
 6. Add an optional high-detail GPU backend without changing public data models.
 
 ## Performance rules
