@@ -5,3 +5,5 @@ export 'enterprise_analytics/globe_geojson.dart';
 export 'enterprise_analytics/globe_tiles.dart';
 
 export 'enterprise_analytics/globe_tile_selection.dart';
+
+export 'enterprise_analytics/globe_raster_image_cache.dart';
