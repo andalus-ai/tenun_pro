@@ -339,15 +339,15 @@ class _GlobeChartWidgetState extends State<GlobeChartWidget> {
                 latitude: details.pointerCount > 1
                     ? _camera.latitude
                     : (_camera.latitude + details.focalPointDelta.dy * .3)
-                        .clamp(-89.0, 89.0),
+                        .clamp(-89.0, 89.0).toDouble(),
                 tilt: details.pointerCount > 1
                     ? (_startTilt + details.focalPointDelta.dy * .35)
-                        .clamp(-70.0, 70.0)
+                        .clamp(-70.0, 70.0).toDouble()
                     : _camera.tilt,
                 roll: details.pointerCount > 1
                     ? _startRoll + details.rotation * 180 / math.pi
                     : _camera.roll,
-                zoom: (_startZoom * details.scale).clamp(.65, 2.8),
+                zoom: (_startZoom * details.scale).clamp(.65, 2.8).toDouble(),
               );
             });
           },
@@ -389,9 +389,9 @@ class _GlobeProjection {
     final tiltedZ = y * math.sin(tilt) + z * math.cos(tilt);
     final rolledX = x * math.cos(roll) - tiltedY * math.sin(roll);
     final rolledY = x * math.sin(roll) + tiltedY * math.cos(roll);
-    final perspective = camera.perspective.clamp(0.0, .35);
+    final perspective = camera.perspective.clamp(0.0, .35).toDouble();
     final depthScale = 1 / (1 - tiltedZ * perspective);
-    final projectedRadius = radius * camera.zoom.clamp(.65, 2.8) * depthScale;
+    final projectedRadius = radius * camera.zoom.clamp(.65, 2.8).toDouble() * depthScale;
     return (
       Offset(center.dx + projectedRadius * rolledX,
           center.dy - projectedRadius * rolledY),
@@ -425,7 +425,7 @@ class _GlobePainter extends CustomPainter {
       radius: radius,
       camera: camera,
     );
-    final zoomedRadius = radius * camera.zoom.clamp(.65, 2.8);
+    final zoomedRadius = radius * camera.zoom.clamp(.65, 2.8).toDouble();
     final sphereRect = Rect.fromCircle(center: center, radius: zoomedRadius);
 
     if (config.showAtmosphere) {
@@ -463,7 +463,7 @@ class _GlobePainter extends CustomPainter {
       if (!layer.visible || layer.opacity <= 0) continue;
       canvas.saveLayer(
         sphereRect,
-        Paint()..color = Colors.white.withValues(alpha: layer.opacity.clamp(0.0, 1.0)),
+        Paint()..color = Colors.white.withValues(alpha: layer.opacity.clamp(0.0, 1.0).toDouble()),
       );
       switch (layer) {
         case GlobeGraticuleLayer():
@@ -505,7 +505,7 @@ class _GlobePainter extends CustomPainter {
       ..color = layer.color
       ..style = PaintingStyle.stroke
       ..strokeWidth = layer.strokeWidth;
-    for (int latitude = -90; latitude <= 90; latitude += layer.latitudeStep.clamp(1, 90)) {
+    for (int latitude = -90; latitude <= 90; latitude += layer.latitudeStep.clamp(1, 90).toInt()) {
       _drawSampledLine(
         canvas,
         projection,
@@ -521,7 +521,7 @@ class _GlobePainter extends CustomPainter {
     }
     for (int longitude = -180;
         longitude < 180;
-        longitude += layer.longitudeStep.clamp(1, 180)) {
+        longitude += layer.longitudeStep.clamp(1, 180).toInt()) {
       _drawSampledLine(
         canvas,
         projection,
@@ -580,10 +580,10 @@ class _GlobePainter extends CustomPainter {
       final coordinates = _greatCircle(
         arc.from,
         arc.to,
-        layer.segments.clamp(8, 256),
+        layer.segments.clamp(8, 256).toInt(),
       );
       final paint = Paint()
-        ..color = arc.color.withValues(alpha: arc.opacity.clamp(0.0, 1.0))
+        ..color = arc.color.withValues(alpha: arc.opacity.clamp(0.0, 1.0).toDouble())
         ..style = PaintingStyle.stroke
         ..strokeWidth = arc.width
         ..strokeCap = StrokeCap.round;
