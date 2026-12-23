@@ -70,7 +70,7 @@ so consuming applications can display provider credits in their map UI.
 
 ## Planned extensions
 
-1. Add a raster texture layer and map tile-to-sphere UV projection.
+1. Add a raster texture layer, bounded decoded-image cache, and tile-to-sphere UV projection.
 2. Add elevation providers, terrain relief, and vertical datum metadata.
 3. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
 4. Add choropleth, heatmap, weather, satellite, and terrain layers.
