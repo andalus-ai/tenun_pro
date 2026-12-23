@@ -53,8 +53,11 @@ abstract final class GlobeTileSelector {
         zoomBias;
     final zoom = idealZoom.clamp(source.minZoom, source.maxZoom).toInt();
     final matrixSize = 1 << zoom;
-    final latitudeStep = 90.0 / matrixSize;
-    final longitudeStep = 180.0 / matrixSize;
+    // Bound selector work even when a source advertises very high zooms.
+    // Dense GPU renderers can refine this coarse request plan per frame.
+    final sampleCount = math.min(matrixSize * 2, 256);
+    final latitudeStep = 180.0 / sampleCount;
+    final longitudeStep = 360.0 / sampleCount;
     final radius = math.min(viewport.width, viewport.height) * .405;
     final center = Offset(viewport.width / 2, viewport.height / 2);
     final visible = <GlobeTileCoordinate>{};
@@ -149,7 +152,7 @@ abstract final class GlobeTileSelector {
     GlobeTileCoordinate target,
   ) {
     final dx = (tile.x - target.x).abs();
-    final wrappedX = math.min(dx, (1 << tile.zoom) - dx);
+    final wrappedX = math.min(dx, (1 << tile.zoom) - dx).toInt();
     final dy = tile.y - target.y;
     return wrappedX * wrappedX + dy * dy;
   }
