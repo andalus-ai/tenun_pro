@@ -36,6 +36,7 @@ void main() {
 
       expect(dataset.features, hasLength(3));
       expect(dataset.features[0].polygons.single.first.latitude, -6);
+      expect(dataset.features[0].polygonHoles.single, isEmpty);
       expect(dataset.features[1].points.single.longitude, 106.8);
 
       final layers = dataset.toLayers();
