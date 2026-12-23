@@ -12,7 +12,7 @@ existing 2D choropleth implementation. It is exposed through the focused
 instances. The renderer skips hidden or transparent layers and paints each
 visible layer in an isolated opacity save-layer.
 
-Built-in layers:
+Built-in vector layers:
 
 - `GlobeGraticuleLayer`: latitude/longitude reference grid.
 - `GlobePolygonLayer`: geographic polygon fills and boundaries.
@@ -27,9 +27,9 @@ front-hemisphere visibility clipping. `GlobeCamera` exposes geographic
 orientation, tilt, roll, zoom, and perspective strength. The widget supports
 one-pointer rotation and two-pointer pinch zoom, tilt, and roll.
 
-This is a software-projected 3D renderer on Flutter Canvas, not yet a GPU mesh
-or shader renderer. The public layer contracts remain independent of a future
-high-detail backend.
+The current implementation is a software-projected Flutter Canvas renderer.
+The raster mesh path below uses Canvas textured vertices; it is not a custom
+GPU shader, a hardware 3D scene, or a terrain renderer.
 
 ## Geographic data ingestion
 
@@ -50,7 +50,7 @@ a tile provider. Applications own source licensing, network policy, caching,
 and offline storage. This keeps the chart package usable in offline-first
 applications and prevents accidental dependency on a proprietary basemap.
 
-## Raster tile source foundation
+## Raster tile source and request planning
 
 `GlobeTileMath` converts WGS84 positions to canonical XYZ Web Mercator tile
 coordinates and computes geographic tile bounds. Polar coordinates are clamped
@@ -63,25 +63,71 @@ applications implement tile loading and own network policy and credentials.
 provider's TMS y convention, optionally reads/writes an application-provided
 `GlobeTileCache`, and coalesces concurrent requests for the same tile.
 
-This milestone intentionally stops at tile addressing and byte retrieval. It
-does not introduce a default provider, HTTP dependency, persistent cache,
-texture projection, or offline-pack format. Attribution is explicit metadata
-so consuming applications can display provider credits in their map UI.\n\n`GlobeTileSelector` estimates a camera-aware visible tile set and selects a\nprovider-supported zoom level from viewport size, camera zoom, and tile size.\nIt uses bounded geographic sampling, orders tiles near the camera target first,\nand enforces a caller-supplied tile budget. It is a request-planning estimate,\nnot exact mesh/frustum intersection; a renderer should tolerate limited\nover-fetch and refine requests using its actual mesh bounds.\n\n`GlobeRasterImageCache` decodes repository bytes into Flutter images and\nmaintains a bounded least-recently-used cache by entry count and decoded pixel\nbytes. Concurrent decodes are coalesced. Renderers acquire explicit leases and\nmust release them when no longer painting; leased images are never disposed\nunder an active painter, and temporary budget overflow is allowed while every\neviction candidate is leased. When a requested tile is missing, acquisition\nwalks up the XYZ parent chain and returns the correct source rectangle within\nthe nearest available ancestor image, enabling progressive lower-resolution\ncoverage. The decoder is injectable; the default uses Flutter's image codec.\n\nThe cache owns decoded image lifecycle only. It does not implement GPU mesh\nprojection, shader sampling, network loading, persistent storage, or provider\npolicy. The existing Canvas globe remains a software-projected vector renderer.
+`GlobeTileSelector` estimates a camera-aware visible tile set and selects a
+provider-supported zoom level from viewport size, camera zoom, and tile size.
+It uses bounded geographic sampling, orders tiles near the camera target first,
+and enforces a caller-supplied tile budget. It is a request-planning estimate,
+not exact mesh/frustum intersection; the renderer can still over-fetch a small
+number of tiles around the visible boundary.
+
+## Decoded image ownership
+
+`GlobeRasterImageCache` decodes repository bytes into Flutter images and
+maintains a bounded least-recently-used cache by entry count and decoded pixel
+bytes. Concurrent decodes are coalesced. Renderers acquire explicit leases and
+must release them when no longer painting; leased images are never disposed
+under an active painter, and temporary budget overflow is allowed while every
+eviction candidate is leased.
+
+When a requested tile is missing, acquisition walks up the XYZ parent chain and
+returns the correct source rectangle within the nearest available ancestor
+image. This supports progressive lower-resolution coverage while sharper
+children are loading. The decoder is injectable; the default uses Flutter's
+image codec.
+
+## Spherical raster mesh rendering
+
+`GlobeRasterTileMeshBuilder` converts one requested XYZ tile and its image
+lease into a subdivided spherical mesh. Rows are interpolated in Web Mercator
+space and converted back to latitude before projection, avoiding the vertical
+stretch caused by linear latitude interpolation. Texture coordinates are
+expressed in decoded-image pixels and honor the lease's source rectangle, so
+ancestor fallback samples the correct child region.
+
+Each grid cell is split into triangles. Triangles crossing the horizon are
+clipped at an interpolated visibility boundary rather than discarded wholesale.
+The subdivision count is bounded to keep per-tile CPU and vertex costs
+predictable. Increase subdivisions for larger on-screen tiles or stronger
+perspective; reduce them for constrained devices.
+
+`GlobeRasterTileCanvasRenderer.paint` draws the mesh using Flutter Canvas
+textured vertices and an image shader. It returns the number of painted
+triangles. The caller supplies the same projection used by the globe, clips the
+canvas to the sphere boundary, schedules tile acquisition, and owns each image
+lease. Release leases after the paint lifecycle that uses them.
+
+This renderer is a first usable raster-texture path, not a full tile-layer
+widget. It does not own network loading, request scheduling, persistent cache,
+GPU shader compilation, elevation, or offline-pack policy. The existing vector
+layers remain available as a lightweight fallback and can be composed above
+the raster mesh.
 
 ## Planned extensions
 
-1. Add a raster texture layer and tile-to-sphere UV projection over the decoded-image cache.
+1. Add a stateful raster tile layer that coordinates selection, loading,
+   progressive repaint, and lease lifecycle.
 2. Add elevation providers, terrain relief, and vertical datum metadata.
 3. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
 4. Add choropleth, heatmap, weather, satellite, and terrain layers.
 5. Add picking/hover callbacks, camera inertia, and a public camera controller.
-6. Add optional high-detail GPU rendering without changing public data models.
+6. Add an optional high-detail GPU backend without changing public data models.
 
 ## Performance rules
 
 - Keep feature and layer data immutable and normalized at ingestion time.
 - Keep rendering inside a RepaintBoundary.
 - Keep network, decoding, caching, and licensing outside the painter.
+- Bound tile count, mesh subdivisions, decoded image bytes, and in-flight work.
 - Add spatial indexing and point/arc decimation before targeting very large
   live datasets.
 - Respect reduced-motion policy when camera inertia or animated data layers
