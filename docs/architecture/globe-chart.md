@@ -22,12 +22,22 @@ Initial layer implementations:
 Each layer has a stable id, visibility, opacity, and z-index. Callers update a
 layer by replacing its immutable instance in a new config.
 
-## Projection and interaction
+## Projection and camera
 
-The initial renderer uses an orthographic projection, horizon visibility
-clipping, a spherical gradient, atmospheric rim, and drag-to-rotate controls.
-It is implemented with Flutter Canvas to avoid a mandatory native 3D or map
-tile dependency.
+The Canvas renderer uses a perspective-adjusted 3D sphere projection with
+front-hemisphere visibility clipping. `GlobeCamera` exposes geographic
+orientation (latitude/longitude), tilt, roll, zoom, and perspective strength.
+Zoom scales the globe and its clipping surface together; perspective is bounded
+to keep the projection numerically stable.
+
+`GlobeChartConfig` exposes initial camera values and a configurable lighting
+alignment. The widget supports one-pointer globe rotation and two-pointer
+pinch zoom, tilt, and roll. The sphere, atmosphere, and layer stack share the
+same camera transform.
+
+This is a software-projected 3D renderer on Flutter Canvas, not yet a GPU mesh
+or shader-based renderer. It deliberately keeps the public layer contracts
+independent of the eventual high-detail rendering backend.
 
 ## Planned extensions
 
@@ -35,7 +45,7 @@ tile dependency.
    contracts; do not bundle proprietary or network-dependent basemaps.
 2. Add choropleth, heatmap, weather, satellite, labels, and custom shader
    layers as separate implementations.
-3. Add picking/hover callbacks and camera controls (zoom, tilt, inertia).
+3. Add picking/hover callbacks, camera inertia, and a public camera controller.
 4. Integrate a dedicated `ChartType.globe` registry type after the matching
    enum/parser change is released by `tenun_core`. Until then, the widget is
    deliberately available as a focused standalone Pro component and does not
