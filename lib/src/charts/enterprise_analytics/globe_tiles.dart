@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -191,6 +192,71 @@ abstract interface class GlobeRasterTileSource {
 abstract interface class GlobeTileCache {
   Future<Uint8List?> read(String key);
   Future<void> write(String key, Uint8List bytes);
+}
+
+/// Bounded in-memory LRU implementation of [GlobeTileCache].
+///
+/// The cache stores encoded tile bytes (not decoded Flutter images) and
+/// can be composed with [GlobeTileRepository]. Reads and writes use defensive
+/// copies so callers cannot mutate cached contents after insertion or lookup.
+/// Oversized entries are not retained. This cache is intentionally ephemeral;
+/// applications needing persistence or offline packs should provide another
+/// [GlobeTileCache] implementation.
+class GlobeMemoryTileCache implements GlobeTileCache {
+  GlobeMemoryTileCache({
+    this.maxEntries = 512,
+    this.maxBytes = 64 * 1024 * 1024,
+  }) {
+    if (maxEntries <= 0 || maxBytes <= 0) {
+      throw ArgumentError('Memory tile cache limits must be positive.');
+    }
+  }
+
+  final int maxEntries;
+  final int maxBytes;
+  final LinkedHashMap<String, Uint8List> _entries = LinkedHashMap();
+  int _residentBytes = 0;
+
+  int get length => _entries.length;
+  int get residentBytes => _residentBytes;
+
+  @override
+  Future<Uint8List?> read(String key) async {
+    final bytes = _entries.remove(key);
+    if (bytes == null) return null;
+    _entries[key] = bytes;
+    return Uint8List.fromList(bytes);
+  }
+
+  @override
+  Future<void> write(String key, Uint8List bytes) async {
+    final previous = _entries.remove(key);
+    if (previous != null) _residentBytes -= previous.lengthInBytes;
+    if (bytes.lengthInBytes > maxBytes) return;
+
+    final copy = Uint8List.fromList(bytes);
+    _entries[key] = copy;
+    _residentBytes += copy.lengthInBytes;
+    while (_entries.length > maxEntries || _residentBytes > maxBytes) {
+      final oldestKey = _entries.keys.first;
+      final oldest = _entries.remove(oldestKey)!;
+      _residentBytes -= oldest.lengthInBytes;
+    }
+  }
+
+  /// Removes one cache entry and reports whether it existed.
+  Future<bool> remove(String key) async {
+    final removed = _entries.remove(key);
+    if (removed == null) return false;
+    _residentBytes -= removed.lengthInBytes;
+    return true;
+  }
+
+  /// Clears all encoded tile bytes.
+  Future<void> clear() async {
+    _entries.clear();
+    _residentBytes = 0;
+  }
 }
 
 /// Fetches tiles through a source and optional cache, coalescing concurrent
