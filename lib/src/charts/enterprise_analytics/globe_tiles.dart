@@ -90,7 +90,8 @@ abstract final class GlobeTileMath {
     );
     final y = ((1 - mercator / math.pi) / 2 * size)
         .floor()
-        .clamp(0, size - 1);
+        .clamp(0, size - 1)
+        .toInt();
     return GlobeTileCoordinate(zoom: zoom, x: x, y: y);
   }
 
