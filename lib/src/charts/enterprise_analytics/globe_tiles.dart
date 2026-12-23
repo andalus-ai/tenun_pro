@@ -82,7 +82,8 @@ abstract final class GlobeTileMath {
     final normalizedLongitude = longitude == 180 ? 180 - 1e-10 : longitude;
     final x = (((normalizedLongitude + 180) / 360) * size)
         .floor()
-        .clamp(0, size - 1);
+        .clamp(0, size - 1)
+        .toInt();
     final latitudeRadians = clampedLatitude * math.pi / 180;
     final mercator = math.log(
       math.tan(latitudeRadians) + 1 / math.cos(latitudeRadians),
