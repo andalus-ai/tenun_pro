@@ -196,7 +196,7 @@ abstract interface class GlobeTileCache {
 
 /// Bounded in-memory LRU implementation of [GlobeTileCache].
 ///
-/// The cache stores encoded tile bytes (not decoded [ui.Image] objects) and
+/// The cache stores encoded tile bytes (not decoded Flutter images) and
 /// can be composed with [GlobeTileRepository]. Reads and writes use defensive
 /// copies so callers cannot mutate cached contents after insertion or lookup.
 /// Oversized entries are not retained. This cache is intentionally ephemeral;
