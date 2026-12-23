@@ -116,6 +116,9 @@ class _GlobeRasterTileLayerState extends State<GlobeRasterTileLayer> {
     if (size != null) _pendingSize = size;
     if (_refreshScheduled) return;
     _refreshScheduled = true;
+    // Invalidate in-flight work immediately; the next post-frame refresh
+    // computes the new target set and starts its own generation.
+    _requestGeneration++;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshScheduled = false;
       if (!mounted) return;
