@@ -224,7 +224,7 @@ class _GlobeRasterTilePainter extends CustomPainter {
         canvas: canvas,
         tile: entry.key,
         lease: entry.value,
-        subdivisions: subdivisions.clamp(1, GlobeRasterTileMeshBuilder.maxSubdivisions),
+        subdivisions: subdivisions.clamp(1, GlobeRasterTileMeshBuilder.maxSubdivisions).toInt(),
         project: (coordinate) => _project(coordinate, center, radius),
       );
     }
