@@ -265,6 +265,7 @@ class GlobeChartConfig {
     this.perspective = .12,
     this.lightAlignment = const Alignment(-.28, -.32),
     this.showAtmosphere = true,
+    this.showOcean = true,
     this.allowRotation = true,
     this.showBackground = true,
     required List<GlobeLayer> layers,
@@ -284,6 +285,9 @@ class GlobeChartConfig {
   final double perspective;
   final Alignment lightAlignment;
   final bool showAtmosphere;
+  /// Whether to paint the opaque ocean sphere. Disable when using a raster
+  /// basemap behind this widget so vector layers remain transparent.
+  final bool showOcean;
   final bool allowRotation;
   final bool showBackground;
   final List<GlobeLayer> layers;
@@ -302,10 +306,10 @@ class GlobeChartWidget extends StatefulWidget {
   });
 
   final GlobeChartConfig config;
-  final GlobeCameraController? cameraController;
 
   /// Optional shared camera. When supplied, this widget reads and updates it
   /// instead of keeping a private camera state.
+  final GlobeCameraController? cameraController;
 
   @override
   State<GlobeChartWidget> createState() => _GlobeChartWidgetState();
@@ -513,7 +517,9 @@ class _GlobePainter extends CustomPainter {
         ],
         stops: const [0, .72, 1],
       ).createShader(sphereRect);
-    canvas.drawCircle(center, zoomedRadius, spherePaint);
+    if (config.showOcean) {
+      canvas.drawCircle(center, zoomedRadius, spherePaint);
+    }
 
     canvas.save();
     canvas.clipPath(Path()..addOval(sphereRect));
