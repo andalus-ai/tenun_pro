@@ -66,11 +66,11 @@ provider's TMS y convention, optionally reads/writes an application-provided
 This milestone intentionally stops at tile addressing and byte retrieval. It
 does not introduce a default provider, HTTP dependency, persistent cache,
 texture projection, or offline-pack format. Attribution is explicit metadata
-so consuming applications can display provider credits in their map UI.
+so consuming applications can display provider credits in their map UI.\n\n`GlobeTileSelector` estimates a camera-aware visible tile set and selects a\nprovider-supported zoom level from viewport size, camera zoom, and tile size.\nIt uses bounded geographic sampling, orders tiles near the camera target first,\nand enforces a caller-supplied tile budget. It is a request-planning estimate,\nnot exact mesh/frustum intersection; a renderer should tolerate limited\nover-fetch and refine requests using its actual mesh bounds.\n\n`GlobeRasterImageCache` decodes repository bytes into Flutter images and\nmaintains a bounded least-recently-used cache by entry count and decoded pixel\nbytes. Concurrent decodes are coalesced. Renderers acquire explicit leases and\nmust release them when no longer painting; leased images are never disposed\nunder an active painter, and temporary budget overflow is allowed while every\neviction candidate is leased. When a requested tile is missing, acquisition\nwalks up the XYZ parent chain and returns the correct source rectangle within\nthe nearest available ancestor image, enabling progressive lower-resolution\ncoverage. The decoder is injectable; the default uses Flutter's image codec.\n\nThe cache owns decoded image lifecycle only. It does not implement GPU mesh\nprojection, shader sampling, network loading, persistent storage, or provider\npolicy. The existing Canvas globe remains a software-projected vector renderer.
 
 ## Planned extensions
 
-1. Add a raster texture layer, bounded decoded-image cache, and tile-to-sphere UV projection.
+1. Add a raster texture layer and tile-to-sphere UV projection over the decoded-image cache.
 2. Add elevation providers, terrain relief, and vertical datum metadata.
 3. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
 4. Add choropleth, heatmap, weather, satellite, and terrain layers.
