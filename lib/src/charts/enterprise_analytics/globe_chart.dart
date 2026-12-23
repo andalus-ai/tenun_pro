@@ -369,7 +369,7 @@ class _GlobePainter extends CustomPainter {
       if (!layer.visible || layer.opacity <= 0) continue;
       canvas.saveLayer(
         sphereRect,
-        Paint()..color = Colors.white.withValues(alpha: layer.opacity),
+        Paint()..color = Colors.white.withValues(alpha: layer.opacity.clamp(0.0, 1.0)),
       );
       switch (layer) {
         case GlobeGraticuleLayer():
@@ -411,7 +411,7 @@ class _GlobePainter extends CustomPainter {
       ..color = layer.color
       ..style = PaintingStyle.stroke
       ..strokeWidth = layer.strokeWidth;
-    for (int latitude = -90; latitude <= 90; latitude += layer.latitudeStep) {
+    for (int latitude = -90; latitude <= 90; latitude += layer.latitudeStep.clamp(1, 90)) {
       _drawSampledLine(
         canvas,
         projection,
@@ -427,7 +427,7 @@ class _GlobePainter extends CustomPainter {
     }
     for (int longitude = -180;
         longitude < 180;
-        longitude += layer.longitudeStep) {
+        longitude += layer.longitudeStep.clamp(1, 180)) {
       _drawSampledLine(
         canvas,
         projection,
@@ -489,7 +489,7 @@ class _GlobePainter extends CustomPainter {
         layer.segments.clamp(8, 256),
       );
       final paint = Paint()
-        ..color = arc.color.withValues(alpha: arc.opacity)
+        ..color = arc.color.withValues(alpha: arc.opacity.clamp(0.0, 1.0))
         ..style = PaintingStyle.stroke
         ..strokeWidth = arc.width
         ..strokeCap = StrokeCap.round;
