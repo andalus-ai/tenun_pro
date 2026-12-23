@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
+
 import 'globe_chart.dart';
 
 /// A parsed GeoJSON feature with its original properties and normalized
@@ -12,6 +14,7 @@ class GlobeGeoJsonFeature {
     required List<List<GlobeCoordinate>> polygons,
     required List<List<GlobeCoordinate>> lines,
     required List<GlobeCoordinate> points,
+    required List<List<List<GlobeCoordinate>>> polygonHoles,
   }) : properties = Map.unmodifiable(properties),
        polygons = List.unmodifiable(
          polygons.map((ringSet) => List<GlobeCoordinate>.unmodifiable(ringSet)),
@@ -19,7 +22,12 @@ class GlobeGeoJsonFeature {
        lines = List.unmodifiable(
          lines.map((line) => List<GlobeCoordinate>.unmodifiable(line)),
        ),
-       points = List.unmodifiable(points);
+       points = List.unmodifiable(points),
+       polygonHoles = List.unmodifiable(
+         polygonHoles.map((rings) => List<List<GlobeCoordinate>>.unmodifiable(
+           rings.map(List<GlobeCoordinate>.unmodifiable),
+         )),
+       );
 
   final String id;
   final String geometryType;
@@ -35,8 +43,7 @@ class GlobeGeoJsonFeature {
   final List<GlobeCoordinate> points;
 
   /// Inner rings associated with each polygon, indexed by polygon.
-  final List<List<List<GlobeCoordinate>>> polygonHoles =
-      const <List<List<GlobeCoordinate>>>[];
+  final List<List<List<GlobeCoordinate>>> polygonHoles;
 }
 
 /// A validated, immutable GeoJSON FeatureCollection.
@@ -228,6 +235,7 @@ GlobeGeoJsonFeature _parseFeature(Object? value, String fallbackId) {
     polygons: polygons,
     lines: lines,
     points: points,
+    polygonHoles: holes,
   );
 }
 
