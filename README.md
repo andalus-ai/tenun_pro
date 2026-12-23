@@ -193,3 +193,33 @@ the core API plus pro-only financial and enterprise APIs.
 `tenunProCatalogSections` groups the commercial package into financial,
 enterprise analytics, hierarchy/flow/graph, advanced radial/cartesian, and
 business AI/ML surfaces so future source moves can stay deliberate.
+
+
+## 3D Earth Globe
+
+Tenun Pro also provides an interactive orthographic Earth globe with an
+independent geospatial layer pipeline. Import the focused entrypoint when an
+application only needs the globe:
+
+```dart
+import 'package:tenun_pro/tenun_pro_globe.dart';
+
+final globe = GlobeChartWidget(
+  config: GlobeChartConfig(
+    layers: [
+      const GlobeGraticuleLayer(),
+      GlobePolygonLayer(id: 'regions', polygons: regions),
+      GlobeArcLayer(id: 'routes', arcs: routes, zIndex: 30),
+      GlobePointLayer(id: 'locations', points: locations, zIndex: 40),
+    ],
+  ),
+);
+```
+
+Layers are immutable and independently control visibility, opacity, and
+rendering order. The initial Canvas renderer supports graticules, geographic
+polygons, great-circle arcs, point markers, labels, atmosphere, and drag
+rotation. It is a standalone widget in this release; a dedicated
+`ChartType.globe` registry integration is intentionally deferred until the
+matching enum/parser change is available in `tenun_core`. The existing 2D
+`choropleth` chart remains unchanged.
