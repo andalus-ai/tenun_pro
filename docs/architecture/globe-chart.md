@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The globe is a Pro-owned geospatial visualization surface. It is separate from
-the existing 2D choropleth implementation and is exposed through the focused
+The globe is a Pro-owned geospatial visualization surface, separate from the
+existing 2D choropleth implementation. It is exposed through the focused
 `package:tenun_pro/tenun_pro_globe.dart` entrypoint.
 
 ## Layer pipeline
@@ -12,53 +12,59 @@ the existing 2D choropleth implementation and is exposed through the focused
 instances. The renderer skips hidden or transparent layers and paints each
 visible layer in an isolated opacity save-layer.
 
-Initial layer implementations:
+Built-in layers:
 
 - `GlobeGraticuleLayer`: latitude/longitude reference grid.
 - `GlobePolygonLayer`: geographic polygon fills and boundaries.
 - `GlobeArcLayer`: sampled great-circle routes and connections.
 - `GlobePointLayer`: point markers and optional labels.
-
-Each layer has a stable id, visibility, opacity, and z-index. Callers update a
-layer by replacing its immutable instance in a new config.
+- `GlobeCustomLayer`: custom Canvas overlays using the shared projection.
 
 ## Projection and camera
 
 The Canvas renderer uses a perspective-adjusted 3D sphere projection with
 front-hemisphere visibility clipping. `GlobeCamera` exposes geographic
-orientation (latitude/longitude), tilt, roll, zoom, and perspective strength.
-Zoom scales the globe and its clipping surface together; perspective is bounded
-to keep the projection numerically stable.
-
-`GlobeChartConfig` exposes initial camera values and a configurable lighting
-alignment. The widget supports one-pointer globe rotation and two-pointer
-pinch zoom, tilt, and roll. The sphere, atmosphere, and layer stack share the
-same camera transform.
+orientation, tilt, roll, zoom, and perspective strength. The widget supports
+one-pointer rotation and two-pointer pinch zoom, tilt, and roll.
 
 This is a software-projected 3D renderer on Flutter Canvas, not yet a GPU mesh
-or shader-based renderer. It deliberately keeps the public layer contracts
-independent of the eventual high-detail rendering backend.
+or shader renderer. The public layer contracts remain independent of a future
+high-detail backend.
+
+## Geographic data ingestion
+
+`GlobeGeoJsonDataset` is the dependency-free ingestion boundary for GeoJSON.
+It accepts FeatureCollection and Feature roots, validates WGS84 longitude and
+latitude bounds, preserves feature ids/properties, and normalizes Point,
+MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon, and
+GeometryCollection geometries.
+
+Use `dataset.toLayers()` to produce ordinary globe layers. The adapter splits
+line paths into great-circle segments and emits polygon and point layers.
+Feature properties remain available for application-defined styling and
+filtering. Polygon inner rings are retained in the parsed feature model, but
+the current Canvas polygon renderer does not yet cut holes from fills.
+
+The decoder does not fetch remote data, bundle Natural Earth assets, or assume
+a tile provider. Applications own source licensing, network policy, caching,
+and offline storage. This keeps the chart package usable in offline-first
+applications and prevents accidental dependency on a proprietary basemap.
 
 ## Planned extensions
 
 1. Add raster/texture and elevation providers behind explicit data-source
-   contracts; do not bundle proprietary or network-dependent basemaps.
-2. Add choropleth, heatmap, weather, satellite, labels, and custom shader
-   layers as separate implementations.
-3. Add picking/hover callbacks, camera inertia, and a public camera controller.
-4. Integrate a dedicated `ChartType.globe` registry type after the matching
-   enum/parser change is released by `tenun_core`. Until then, the widget is
-   deliberately available as a focused standalone Pro component and does not
-   masquerade as the 2D `choropleth` chart type.
-5. Add optional high-detail rendering backends without changing the public
-   layer contracts.
+   contracts, including tile addressing, cache policy, attribution, and offline
+   pack support.
+2. Add polygon hole rendering, antimeridian splitting, and spatial indexing.
+3. Add choropleth, heatmap, weather, satellite, and terrain layers.
+4. Add picking/hover callbacks, camera inertia, and a public camera controller.
+5. Add optional high-detail GPU rendering without changing public data models.
 
 ## Performance rules
 
-- Keep layer data immutable and pre-normalized at update time.
+- Keep feature and layer data immutable and normalized at ingestion time.
 - Keep rendering inside a RepaintBoundary.
-- Keep globe projection and clipping in the renderer; do not couple layer data
-  models to widgets.
+- Keep network, decoding, caching, and licensing outside the painter.
 - Add spatial indexing and point/arc decimation before targeting very large
   live datasets.
 - Respect reduced-motion policy when camera inertia or animated data layers
