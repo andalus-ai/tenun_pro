@@ -22,6 +22,7 @@ export 'charts/financial.dart';
 
 // Enterprise matrix, statistical, and operational charts.
 export 'charts/enterprise_analytics.dart';
+export 'charts/globe.dart';
 
 // Enterprise hierarchy, flow, graph, and portfolio charts.
 export 'charts/hierarchy_flow_graph.dart';

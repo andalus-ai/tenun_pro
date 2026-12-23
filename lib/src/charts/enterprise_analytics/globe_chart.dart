@@ -1,0 +1,601 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+/// A geographic coordinate in degrees.
+@immutable
+class GlobeCoordinate {
+  const GlobeCoordinate({required this.latitude, required this.longitude});
+
+  final double latitude;
+  final double longitude;
+}
+
+/// A reusable point marker rendered on the globe surface.
+@immutable
+class GlobePoint {
+  const GlobePoint({
+    required this.id,
+    required this.coordinate,
+    this.label,
+    this.color = const Color(0xFFFFC857),
+    this.radius = 3,
+  });
+
+  final String id;
+  final GlobeCoordinate coordinate;
+  final String? label;
+  final Color color;
+  final double radius;
+}
+
+/// A great-circle connection between two geographic coordinates.
+@immutable
+class GlobeArc {
+  const GlobeArc({
+    required this.id,
+    required this.from,
+    required this.to,
+    this.color = const Color(0xFF54D6FF),
+    this.width = 1.5,
+    this.opacity = .85,
+  });
+
+  final String id;
+  final GlobeCoordinate from;
+  final GlobeCoordinate to;
+  final Color color;
+  final double width;
+  final double opacity;
+}
+
+/// Projected coordinate exposed to custom layer painters.
+@immutable
+class GlobeProjectedPoint {
+  const GlobeProjectedPoint({required this.position, required this.isVisible});
+
+  final Offset position;
+  final bool isVisible;
+}
+
+typedef GlobeLayerPainter = void Function(
+  Canvas canvas,
+  Size size,
+  GlobeProjectedPoint Function(GlobeCoordinate coordinate) project,
+);
+
+/// User-defined Canvas layer. The callback receives the same orthographic
+/// projection used by built-in layers and can be composed at any z-index.
+@immutable
+class GlobeCustomLayer extends GlobeLayer {
+  const GlobeCustomLayer({
+    required super.id,
+    required this.painter,
+    super.visible = true,
+    super.opacity = 1,
+    super.zIndex = 50,
+  });
+
+  final GlobeLayerPainter painter;
+}
+
+/// Base contract for independently composable globe layers.
+///
+/// The renderer sorts layers by [zIndex], then paints visible layers in order.
+/// Layer instances are immutable so callers can replace only the changed layer
+/// when streaming or refreshing geospatial data.
+@immutable
+abstract class GlobeLayer {
+  const GlobeLayer({
+    required this.id,
+    this.visible = true,
+    this.opacity = 1,
+    this.zIndex = 0,
+  });
+
+  final String id;
+  final bool visible;
+  final double opacity;
+  final int zIndex;
+}
+
+/// Latitude/longitude reference grid.
+@immutable
+class GlobeGraticuleLayer extends GlobeLayer {
+  const GlobeGraticuleLayer({
+    super.id = 'graticule',
+    super.visible = true,
+    super.opacity = .28,
+    super.zIndex = 10,
+    this.color = const Color(0xFFB9D9E8),
+    this.strokeWidth = .55,
+    this.latitudeStep = 30,
+    this.longitudeStep = 30,
+  });
+
+  final Color color;
+  final double strokeWidth;
+  final int latitudeStep;
+  final int longitudeStep;
+}
+
+/// Geographic point/marker layer.
+@immutable
+class GlobePointLayer extends GlobeLayer {
+  GlobePointLayer({
+    required super.id,
+    required List<GlobePoint> points,
+    super.visible = true,
+    super.opacity = 1,
+    super.zIndex = 40,
+  }) : points = List.unmodifiable(points);
+
+  final List<GlobePoint> points;
+}
+
+/// Great-circle route and network connection layer.
+@immutable
+class GlobeArcLayer extends GlobeLayer {
+  GlobeArcLayer({
+    required super.id,
+    required List<GlobeArc> arcs,
+    super.visible = true,
+    super.opacity = 1,
+    super.zIndex = 30,
+    this.segments = 48,
+  }) : arcs = List.unmodifiable(arcs);
+
+  final List<GlobeArc> arcs;
+  final int segments;
+}
+
+/// Geographic polygon layer. Each ring is a list of coordinates.
+@immutable
+class GlobePolygon {
+  GlobePolygon({
+    required this.id,
+    required List<GlobeCoordinate> coordinates,
+    this.fillColor = const Color(0xFF2E9D82),
+    this.strokeColor = const Color(0xFFB8E4D8),
+    this.strokeWidth = .7,
+  }) : coordinates = List.unmodifiable(coordinates);
+
+  final String id;
+  final List<GlobeCoordinate> coordinates;
+  final Color fillColor;
+  final Color strokeColor;
+  final double strokeWidth;
+}
+
+/// Polygon and geographic-region layer.
+@immutable
+class GlobePolygonLayer extends GlobeLayer {
+  GlobePolygonLayer({
+    required super.id,
+    required List<GlobePolygon> polygons,
+    super.visible = true,
+    super.opacity = .7,
+    super.zIndex = 20,
+  }) : polygons = List.unmodifiable(polygons);
+
+  final List<GlobePolygon> polygons;
+}
+
+/// Globe presentation and layer composition.
+@immutable
+class GlobeChartConfig {
+  GlobeChartConfig({
+    this.backgroundColor = const Color(0xFF071321),
+    this.oceanColor = const Color(0xFF102F49),
+    this.landColor = const Color(0xFF245B57),
+    this.atmosphereColor = const Color(0xFF48B9FF),
+    this.initialLatitude = 15,
+    this.initialLongitude = 105,
+    this.showAtmosphere = true,
+    this.allowRotation = true,
+    this.showBackground = true,
+    required List<GlobeLayer> layers,
+  }) : layers = List.unmodifiable(
+         [...layers]..sort((a, b) => a.zIndex.compareTo(b.zIndex)),
+       );
+
+  final Color backgroundColor;
+  final Color oceanColor;
+  final Color landColor;
+  final Color atmosphereColor;
+  final double initialLatitude;
+  final double initialLongitude;
+  final bool showAtmosphere;
+  final bool allowRotation;
+  final bool showBackground;
+  final List<GlobeLayer> layers;
+}
+
+/// Interactive orthographic 3D Earth globe with composable data layers.
+///
+/// This first renderer is intentionally dependency-light and uses Flutter's
+/// Canvas API. It provides globe rotation, horizon clipping, graticules,
+/// polygons, point markers, and great-circle arcs without requiring a map
+/// tile service or a native 3D runtime.
+class GlobeChartWidget extends StatefulWidget {
+  const GlobeChartWidget({super.key, required this.config});
+
+  final GlobeChartConfig config;
+
+  @override
+  State<GlobeChartWidget> createState() => _GlobeChartWidgetState();
+}
+
+class _GlobeChartWidgetState extends State<GlobeChartWidget> {
+  late double _latitude;
+  late double _longitude;
+
+  @override
+  void initState() {
+    super.initState();
+    _latitude = widget.config.initialLatitude;
+    _longitude = widget.config.initialLongitude;
+  }
+
+  @override
+  void didUpdateWidget(covariant GlobeChartWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.config.initialLatitude != widget.config.initialLatitude ||
+        oldWidget.config.initialLongitude != widget.config.initialLongitude) {
+      _latitude = widget.config.initialLatitude;
+      _longitude = widget.config.initialLongitude;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        final painter = _GlobePainter(
+          config: widget.config,
+          centerLatitude: _latitude,
+          centerLongitude: _longitude,
+        );
+        final globe = RepaintBoundary(
+          child: CustomPaint(size: size, painter: painter),
+        );
+        if (!widget.config.allowRotation) return globe;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanUpdate: (details) {
+            setState(() {
+              _longitude = (_longitude - details.delta.dx * .35) % 360;
+              _latitude = (_latitude + details.delta.dy * .35)
+                  .clamp(-85.0, 85.0);
+            });
+          },
+          child: globe,
+        );
+      },
+    );
+  }
+}
+
+class _GlobeProjection {
+  const _GlobeProjection({
+    required this.center,
+    required this.radius,
+    required this.centerLatitude,
+    required this.centerLongitude,
+  });
+
+  final Offset center;
+  final double radius;
+  final double centerLatitude;
+  final double centerLongitude;
+
+  (Offset, double) project(GlobeCoordinate coordinate) {
+    final lat = coordinate.latitude * math.pi / 180;
+    final lon = coordinate.longitude * math.pi / 180;
+    final lat0 = centerLatitude * math.pi / 180;
+    final lon0 = centerLongitude * math.pi / 180;
+    final deltaLon = lon - lon0;
+    final cosLat = math.cos(lat);
+    final x = cosLat * math.sin(deltaLon);
+    final y = math.cos(lat0) * math.sin(lat) -
+        math.sin(lat0) * cosLat * math.cos(deltaLon);
+    final z = math.sin(lat0) * math.sin(lat) +
+        math.cos(lat0) * cosLat * math.cos(deltaLon);
+    return (Offset(center.dx + radius * x, center.dy - radius * y), z);
+  }
+}
+
+class _GlobePainter extends CustomPainter {
+  const _GlobePainter({
+    required this.config,
+    required this.centerLatitude,
+    required this.centerLongitude,
+  });
+
+  final GlobeChartConfig config;
+  final double centerLatitude;
+  final double centerLongitude;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    if (config.showBackground) {
+      canvas.drawColor(config.backgroundColor, BlendMode.src);
+    }
+
+    final radius = math.min(size.width, size.height) * .405;
+    final center = Offset(size.width / 2, size.height / 2);
+    final projection = _GlobeProjection(
+      center: center,
+      radius: radius,
+      centerLatitude: centerLatitude,
+      centerLongitude: centerLongitude,
+    );
+    final sphereRect = Rect.fromCircle(center: center, radius: radius);
+
+    if (config.showAtmosphere) {
+      final atmosphere = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            config.atmosphereColor.withValues(alpha: .0),
+            config.atmosphereColor.withValues(alpha: .0),
+            config.atmosphereColor.withValues(alpha: .22),
+            config.atmosphereColor.withValues(alpha: .05),
+          ],
+          stops: const [0, .88, .96, 1],
+        ).createShader(
+          Rect.fromCircle(center: center, radius: radius * 1.12),
+        );
+      canvas.drawCircle(center, radius * 1.12, atmosphere);
+    }
+
+    final spherePaint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-.28, -.32),
+        radius: 1.05,
+        colors: [
+          Color.lerp(config.oceanColor, Colors.white, .12)!,
+          config.oceanColor,
+          const Color(0xFF06111D),
+        ],
+        stops: const [0, .72, 1],
+      ).createShader(sphereRect);
+    canvas.drawCircle(center, radius, spherePaint);
+
+    canvas.save();
+    canvas.clipPath(Path()..addOval(sphereRect));
+    for (final layer in config.layers) {
+      if (!layer.visible || layer.opacity <= 0) continue;
+      canvas.saveLayer(
+        sphereRect,
+        Paint()..color = Colors.white.withValues(alpha: layer.opacity.clamp(0.0, 1.0)),
+      );
+      switch (layer) {
+        case GlobeGraticuleLayer():
+          _paintGraticule(canvas, projection, layer);
+        case GlobePolygonLayer():
+          _paintPolygons(canvas, projection, layer);
+        case GlobeArcLayer():
+          _paintArcs(canvas, projection, layer);
+        case GlobePointLayer():
+          _paintPoints(canvas, projection, layer);
+        case GlobeCustomLayer():
+          layer.painter(canvas, size, (coordinate) {
+            final projected = projection.project(coordinate);
+            return GlobeProjectedPoint(
+              position: projected.$1,
+              isVisible: projected.$2 >= 0,
+            );
+          });
+        default:
+          break;
+      }
+      canvas.restore();
+    }
+    canvas.restore();
+
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = config.atmosphereColor.withValues(alpha: .55);
+    canvas.drawCircle(center, radius, rim);
+  }
+
+  void _paintGraticule(
+    Canvas canvas,
+    _GlobeProjection projection,
+    GlobeGraticuleLayer layer,
+  ) {
+    final paint = Paint()
+      ..color = layer.color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = layer.strokeWidth;
+    for (int latitude = -90; latitude <= 90; latitude += layer.latitudeStep.clamp(1, 90)) {
+      _drawSampledLine(
+        canvas,
+        projection,
+        paint,
+        List.generate(
+          181,
+          (i) => GlobeCoordinate(
+            latitude: latitude.toDouble(),
+            longitude: -180 + i * 2.0,
+          ),
+        ),
+      );
+    }
+    for (int longitude = -180;
+        longitude < 180;
+        longitude += layer.longitudeStep.clamp(1, 180)) {
+      _drawSampledLine(
+        canvas,
+        projection,
+        paint,
+        List.generate(
+          91,
+          (i) => GlobeCoordinate(
+            latitude: -90 + i * 2.0,
+            longitude: longitude.toDouble(),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _paintPolygons(
+    Canvas canvas,
+    _GlobeProjection projection,
+    GlobePolygonLayer layer,
+  ) {
+    for (final polygon in layer.polygons) {
+      if (polygon.coordinates.length < 3) continue;
+      final points = polygon.coordinates
+          .map(projection.project)
+          .where((p) => p.$2 >= 0)
+          .map((p) => p.$1)
+          .toList();
+      if (points.length < 3) continue;
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      for (final point in points.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
+      path.close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = polygon.fillColor
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = polygon.strokeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = polygon.strokeWidth,
+      );
+    }
+  }
+
+  void _paintArcs(
+    Canvas canvas,
+    _GlobeProjection projection,
+    GlobeArcLayer layer,
+  ) {
+    for (final arc in layer.arcs) {
+      final coordinates = _greatCircle(
+        arc.from,
+        arc.to,
+        layer.segments.clamp(8, 256),
+      );
+      final paint = Paint()
+        ..color = arc.color.withValues(alpha: arc.opacity.clamp(0.0, 1.0))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = arc.width
+        ..strokeCap = StrokeCap.round;
+      _drawSampledLine(canvas, projection, paint, coordinates);
+    }
+  }
+
+  void _paintPoints(
+    Canvas canvas,
+    _GlobeProjection projection,
+    GlobePointLayer layer,
+  ) {
+    for (final point in layer.points) {
+      final projected = projection.project(point.coordinate);
+      if (projected.$2 < 0) continue;
+      canvas.drawCircle(
+        projected.$1,
+        point.radius,
+        Paint()..color = point.color,
+      );
+      canvas.drawCircle(
+        projected.$1,
+        point.radius + 2,
+        Paint()
+          ..color = point.color.withValues(alpha: .24)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+      if (point.label != null) {
+        final text = TextPainter(
+          text: TextSpan(
+            text: point.label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(
+          canvas,
+          projected.$1 + Offset(point.radius + 4, -text.height / 2),
+        );
+      }
+    }
+  }
+
+  void _drawSampledLine(
+    Canvas canvas,
+    _GlobeProjection projection,
+    Paint paint,
+    List<GlobeCoordinate> coordinates,
+  ) {
+    final path = Path();
+    var drawing = false;
+    for (final coordinate in coordinates) {
+      final projected = projection.project(coordinate);
+      if (projected.$2 < 0) {
+        drawing = false;
+        continue;
+      }
+      if (!drawing) {
+        path.moveTo(projected.$1.dx, projected.$1.dy);
+        drawing = true;
+      } else {
+        path.lineTo(projected.$1.dx, projected.$1.dy);
+      }
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  List<GlobeCoordinate> _greatCircle(
+    GlobeCoordinate from,
+    GlobeCoordinate to,
+    int segments,
+  ) {
+    List<double> vector(GlobeCoordinate c) {
+      final lat = c.latitude * math.pi / 180;
+      final lon = c.longitude * math.pi / 180;
+      return [math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)];
+    }
+
+    final a = vector(from);
+    final b = vector(to);
+    final dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]).clamp(-1.0, 1.0);
+    final omega = math.acos(dot);
+    final sinOmega = math.sin(omega);
+    return List.generate(segments + 1, (i) {
+      final t = i / segments;
+      final wa = sinOmega.abs() < 1e-8 ? 1 - t : math.sin((1 - t) * omega) / sinOmega;
+      final wb = sinOmega.abs() < 1e-8 ? t : math.sin(t * omega) / sinOmega;
+      final x = wa * a[0] + wb * b[0];
+      final y = wa * a[1] + wb * b[1];
+      final z = wa * a[2] + wb * b[2];
+      return GlobeCoordinate(
+        latitude: math.atan2(z, math.sqrt(x * x + y * y)) * 180 / math.pi,
+        longitude: math.atan2(y, x) * 180 / math.pi,
+      );
+    });
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlobePainter oldDelegate) =>
+      oldDelegate.config != config ||
+      oldDelegate.centerLatitude != centerLatitude ||
+      oldDelegate.centerLongitude != centerLongitude;
+}
