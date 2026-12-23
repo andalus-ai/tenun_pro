@@ -140,6 +140,7 @@ class GlobeRasterImageCache {
       _ensureOpen();
       entry.leases++;
       _touch(candidate.cacheKey(_metadata.id));
+      _evictIfNeeded();
       final width = entry.image.width.toDouble();
       final height = entry.image.height.toDouble();
       final left = (coordinate.x % scale) / scale * width;
@@ -193,9 +194,12 @@ class GlobeRasterImageCache {
       return null;
     }
     final entry = _DecodedTileEntry(image);
-    _entries[coordinate.cacheKey(_metadata.id)] = entry;
+    final key = coordinate.cacheKey(_metadata.id);
+    _entries[key] = entry;
     _residentBytes += entry.byteSize;
-    _evictIfNeeded();
+    // Keep this just-decoded entry alive until its awaiting acquire() call
+    // obtains a lease, even when a single image exceeds the byte budget.
+    _evictIfNeeded(protectedKey: key);
     return entry;
   }
 
@@ -212,12 +216,12 @@ class GlobeRasterImageCache {
     if (!_disposed) _evictIfNeeded();
   }
 
-  void _evictIfNeeded() {
+  void _evictIfNeeded({String? protectedKey}) {
     while (_entries.length > maxEntries || _residentBytes > maxBytes) {
       String? victimKey;
       _DecodedTileEntry? victim;
       for (final item in _entries.entries) {
-        if (item.value.leases == 0) {
+        if (item.key != protectedKey && item.value.leases == 0) {
           victimKey = item.key;
           victim = item.value;
           break;
