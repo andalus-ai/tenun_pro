@@ -63,6 +63,13 @@ applications implement tile loading and own network policy and credentials.
 provider's TMS y convention, optionally reads/writes an application-provided
 `GlobeTileCache`, and coalesces concurrent requests for the same tile.
 
+`GlobeMemoryTileCache` is the built-in bounded LRU implementation for encoded
+tile bytes. It enforces both entry-count and byte budgets, returns defensive
+copies, and exposes explicit remove/clear operations. It is ephemeral and does
+not claim offline persistence; applications can implement `GlobeTileCache`
+with disk storage or an offline-pack index without changing the repository or
+renderer.
+
 `GlobeTileSelector` estimates a camera-aware visible tile set and selects a
 provider-supported zoom level from viewport size, camera zoom, and tile size.
 It uses bounded geographic sampling, orders tiles near the camera target first,
