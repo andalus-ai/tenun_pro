@@ -231,8 +231,18 @@ class GlobeOfflineTilePackLifecycle {
     }
 
     final bytesBefore = totalBytes;
+    final inUse = <String>{};
+    final registry = store;
+    if (registry is GlobeOfflineTilePackUseRegistry) {
+      for (final packId in inspections.keys) {
+        if (await registry.isPackInUse(packId)) inUse.add(packId);
+      }
+    }
     final candidates = inspections.keys
-        .where((id) => !pinned.contains(id) && !protectedPackIds.contains(id))
+        .where((id) =>
+            !pinned.contains(id) &&
+            !protectedPackIds.contains(id) &&
+            !inUse.contains(id))
         .toList()
       ..sort((a, b) {
         final order = accessTimes[a]!.compareTo(accessTimes[b]!);
@@ -255,6 +265,7 @@ class GlobeOfflineTilePackLifecycle {
         final registry = store;
         if (registry is GlobeOfflineTilePackUseRegistry &&
             await registry.isPackInUse(packId)) {
+          inUse.add(packId);
           return false;
         }
         final latest = await _inspectUnlocked(packId);
@@ -276,7 +287,7 @@ class GlobeOfflineTilePackLifecycle {
     final remainingProtected = <String>{
       ...pinned,
       ...protectedPackIds,
-      ...candidates.where((id) => !evicted.contains(id)),
+      ...inUse,
     };
     return GlobeOfflineTilePackEvictionResult(
       maxBytes: maxBytes,
