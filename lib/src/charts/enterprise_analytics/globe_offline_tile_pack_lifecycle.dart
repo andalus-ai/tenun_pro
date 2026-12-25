@@ -121,9 +121,9 @@ class GlobeOfflineTilePackLifecycle {
 
   /// Deletes the manifest and tile payloads through the store adapter.
   ///
-  /// The caller must coordinate deletion with downloads/reads using the same
-  /// pack id. This package deliberately does not claim cross-instance or
-  /// cross-process locking; persistent adapters may provide that guarantee.
+  /// When the store implements [GlobeOfflineTilePackOperationCoordinator],
+  /// deletion shares its per-pack exclusive lock with acquisition and
+  /// inspection. Otherwise the application must coordinate these operations.
   Future<void> deletePack(String packId) {
     final candidate = store;
     if (candidate is GlobeOfflineTilePackOperationCoordinator) {
