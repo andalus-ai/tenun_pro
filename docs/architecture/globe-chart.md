@@ -134,10 +134,11 @@ counts and encoded bytes. It is a point-in-time presence check, not image
 validation or checksum verification, and costs one store read per tile.
 
 Deletion delegates to the store so the adapter can remove metadata and payloads
-according to its own transaction model. The caller must coordinate deletion
-with active downloads and readers for that pack. This API does not claim
-cross-manager or cross-process locking; adapters requiring that guarantee
-should enforce it at the persistence boundary.
+according to its own transaction model. Inspection and deletion use the same
+optional per-pack operation coordinator as acquisition. If the store does not
+implement that capability, the application must coordinate downloads,
+inspection, and deletion itself. Cross-instance/process safety is provided
+only when the adapter's coordinator actually spans those instances/processes.
 
 ## Decoded image ownership
 
