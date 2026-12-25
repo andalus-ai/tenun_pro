@@ -101,6 +101,28 @@ payloads together. The current milestone provides planning, metadata, and the
 storage SPI only: it does not download tiles, implement resumability, enforce
 device storage quotas, or turn `GlobeMemoryTileCache` into persistent storage.
 
+## Offline tile-pack acquisition
+
+`GlobeOfflineTilePackManager` acquires an explicit manifest through an
+application-provided `GlobeTileRepository` and `GlobeOfflineTilePackStore`.
+It bounds concurrent requests, retries transient failures, emits progress,
+supports cooperative cancellation, and enforces optional estimated and actual
+byte quotas. Source identity, scheme, and supported zoom range are checked
+before acquisition.
+
+Acquisition is resumable without a separate progress database: the manager
+checks the store for each planned tile and reuses payloads already present.
+Each successful tile payload is written before it is counted as complete.
+After interruption or failures, call the manager again with the same manifest
+and store to fetch only missing tiles. The store implementation must make
+individual tile writes durable/atomic and coordinate pack deletion with active
+operations at the application level.
+
+The manager does not own or dispose the repository, source, or store. It does
+not implement HTTP, persistent storage, background execution, or platform
+notifications. Cancellation is cooperative; an in-flight source request may
+finish before its worker observes the cancellation signal.
+
 ## Decoded image ownership
 
 `GlobeRasterImageCache` decodes repository bytes into Flutter images and
