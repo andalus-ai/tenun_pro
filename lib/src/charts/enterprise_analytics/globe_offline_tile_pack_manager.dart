@@ -1,0 +1,240 @@
+import 'dart:typed_data';
+
+import 'globe_offline_tile_pack.dart';
+import 'globe_tiles.dart';
+
+/// Cooperative cancellation signal for an offline tile-pack operation.
+class GlobeOfflineTilePackCancellation {
+  bool _isCancelled = false;
+
+  bool get isCancelled => _isCancelled;
+
+  void cancel() {
+    _isCancelled = true;
+  }
+}
+
+/// Current counters emitted by [GlobeOfflineTilePackManager].
+class GlobeOfflineTilePackProgress {
+  const GlobeOfflineTilePackProgress({
+    required this.totalTiles,
+    required this.completedTiles,
+    required this.downloadedTiles,
+    required this.reusedTiles,
+    required this.failedTiles,
+    required this.bytesStored,
+  });
+
+  final int totalTiles;
+  final int completedTiles;
+  final int downloadedTiles;
+  final int reusedTiles;
+  final int failedTiles;
+  final int bytesStored;
+
+  double get fraction =>
+      totalTiles == 0 ? 1 : completedTiles / totalTiles;
+}
+
+/// Terminal outcome of a tile-pack acquisition.
+enum GlobeOfflineTilePackDownloadStatus {
+  completed,
+  completedWithErrors,
+  cancelled,
+}
+
+/// Summary of a pack acquisition attempt. Failed coordinates can be retried
+/// by calling the manager again with the same manifest and store.
+class GlobeOfflineTilePackDownloadResult {
+  GlobeOfflineTilePackDownloadResult({
+    required this.status,
+    required this.totalTiles,
+    required this.downloadedTiles,
+    required this.reusedTiles,
+    required this.bytesStored,
+    required Map<GlobeTileCoordinate, Object> failures,
+  }) : failures = Map.unmodifiable(failures);
+
+  final GlobeOfflineTilePackDownloadStatus status;
+  final int totalTiles;
+  final int downloadedTiles;
+  final int reusedTiles;
+  final int bytesStored;
+  final Map<GlobeTileCoordinate, Object> failures;
+
+  int get failedTiles => failures.length;
+  bool get isComplete => status == GlobeOfflineTilePackDownloadStatus.completed;
+}
+
+/// Downloads a planned pack through the existing source/repository boundary.
+///
+/// Resume is store-driven: tiles already present in [GlobeOfflineTilePackStore]
+/// are reused and are not fetched again. Tile payloads are committed before a
+/// tile is counted as completed. No credentials, HTTP client, filesystem, or
+/// database implementation is introduced here.
+class GlobeOfflineTilePackManager {
+  GlobeOfflineTilePackManager({
+    required this.repository,
+    required this.store,
+  });
+
+  final GlobeTileRepository repository;
+  final GlobeOfflineTilePackStore store;
+
+  Future<GlobeOfflineTilePackDownloadResult> download({
+    required GlobeOfflineTilePackManifest manifest,
+    int maxConcurrentDownloads = 4,
+    int maxRetries = 2,
+    int? maxBytes,
+    GlobeOfflineTilePackCancellation? cancellation,
+    void Function(GlobeOfflineTilePackProgress progress)? onProgress,
+  }) async {
+    if (maxConcurrentDownloads <= 0) {
+      throw ArgumentError.value(
+        maxConcurrentDownloads,
+        'maxConcurrentDownloads',
+        'Must be positive.',
+      );
+    }
+    if (maxRetries < 0) {
+      throw ArgumentError.value(maxRetries, 'maxRetries', 'Cannot be negative.');
+    }
+    if (maxBytes != null && maxBytes < 0) {
+      throw ArgumentError.value(maxBytes, 'maxBytes', 'Cannot be negative.');
+    }
+
+    final source = repository.source.metadata;
+    if (source.id != manifest.sourceId) {
+      throw ArgumentError(
+        'Manifest source "${manifest.sourceId}" does not match repository '
+        'source "${source.id}".',
+      );
+    }
+    if (manifest.minZoom < source.minZoom ||
+        manifest.maxZoom > source.maxZoom) {
+      throw ArgumentError('Manifest zoom range is not supported by this source.');
+    }
+    if (maxBytes != null &&
+        manifest.estimatedBytes != null &&
+        manifest.estimatedBytes! > maxBytes) {
+      throw StateError(
+        'Estimated pack size (${manifest.estimatedBytes} bytes) exceeds '
+        'the configured quota ($maxBytes bytes).',
+      );
+    }
+
+    // Inspect existing payloads first. This makes resume accounting and quota
+    // checks accurate before any additional network work begins.
+    final pending = <GlobeTileCoordinate>[];
+    var reused = 0;
+    var bytesStored = 0;
+    for (final tile in manifest.tiles) {
+      final existing = await store.readTile(manifest.packId, tile);
+      if (existing == null) {
+        pending.add(tile);
+      } else {
+        reused++;
+        bytesStored += existing.lengthInBytes;
+      }
+    }
+    if (maxBytes != null && bytesStored > maxBytes) {
+      throw StateError(
+        'Existing pack data ($bytesStored bytes) exceeds the configured '
+        'quota ($maxBytes bytes).',
+      );
+    }
+
+    await store.saveManifest(manifest);
+    var downloaded = 0;
+    var completed = reused;
+    var nextIndex = 0;
+    var quotaReached = false;
+    final failures = <GlobeTileCoordinate, Object>{};
+    final token = cancellation ?? GlobeOfflineTilePackCancellation();
+
+    void emitProgress() {
+      onProgress?.call(
+        GlobeOfflineTilePackProgress(
+          totalTiles: manifest.tileCount,
+          completedTiles: completed,
+          downloadedTiles: downloaded,
+          reusedTiles: reused,
+          failedTiles: failures.length,
+          bytesStored: bytesStored,
+        ),
+      );
+    }
+
+    emitProgress();
+
+    Future<void> worker() async {
+      while (!token.isCancelled && !quotaReached) {
+        if (nextIndex >= pending.length) return;
+        final tile = pending[nextIndex++];
+        Object? lastError;
+        var stored = false;
+
+        for (var attempt = 0; attempt <= maxRetries; attempt++) {
+          if (token.isCancelled || quotaReached) break;
+          try {
+            final bytes = await repository.getTile(tile);
+            if (bytes == null || bytes.isEmpty) {
+              throw StateError('Tile source returned no payload for $tile.');
+            }
+            final nextBytes = bytesStored + bytes.lengthInBytes;
+            if (maxBytes != null && nextBytes > maxBytes) {
+              quotaReached = true;
+              throw StateError(
+                'Tile $tile would exceed the configured storage quota '
+                '($maxBytes bytes).',
+              );
+            }
+
+            // Dart executes this reservation without an async suspension, so
+            // concurrent workers cannot reserve the same remaining capacity.
+            bytesStored = nextBytes;
+            try {
+              await store.writeTile(manifest.packId, tile, bytes);
+            } catch (_) {
+              bytesStored -= bytes.lengthInBytes;
+              rethrow;
+            }
+            downloaded++;
+            completed++;
+            stored = true;
+            emitProgress();
+            break;
+          } catch (error) {
+            lastError = error;
+            if (quotaReached || attempt == maxRetries) break;
+          }
+        }
+
+        if (!stored && lastError != null) {
+          failures[tile] = lastError;
+          emitProgress();
+        }
+      }
+    }
+
+    final workerCount = pending.length < maxConcurrentDownloads
+        ? pending.length
+        : maxConcurrentDownloads;
+    await Future.wait(List.generate(workerCount, (_) => worker()));
+
+    final status = token.isCancelled
+        ? GlobeOfflineTilePackDownloadStatus.cancelled
+        : failures.isNotEmpty || quotaReached
+            ? GlobeOfflineTilePackDownloadStatus.completedWithErrors
+            : GlobeOfflineTilePackDownloadStatus.completed;
+
+    return GlobeOfflineTilePackDownloadResult(
+      status: status,
+      totalTiles: manifest.tileCount,
+      downloadedTiles: downloaded,
+      reusedTiles: reused,
+      bytesStored: bytesStored,
+      failures: failures,
+    );
+  }
+}
