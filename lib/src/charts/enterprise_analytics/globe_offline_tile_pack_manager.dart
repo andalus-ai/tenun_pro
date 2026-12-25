@@ -20,6 +20,7 @@ class GlobeOfflineTilePackProgress {
     required this.downloadedTiles,
     required this.reusedTiles,
     required this.failedTiles,
+    required this.corruptTiles,
     required this.bytesStored,
   });
 
@@ -28,6 +29,7 @@ class GlobeOfflineTilePackProgress {
   final int downloadedTiles;
   final int reusedTiles;
   final int failedTiles;
+  final int corruptTiles;
   final int bytesStored;
 
   double get fraction =>
@@ -49,6 +51,7 @@ class GlobeOfflineTilePackDownloadResult {
     required this.totalTiles,
     required this.downloadedTiles,
     required this.reusedTiles,
+    required this.corruptTiles,
     required this.bytesStored,
     required Map<GlobeTileCoordinate, Object> failures,
   }) : failures = Map.unmodifiable(failures);
@@ -57,6 +60,7 @@ class GlobeOfflineTilePackDownloadResult {
   final int totalTiles;
   final int downloadedTiles;
   final int reusedTiles;
+  final int corruptTiles;
   final int bytesStored;
   final Map<GlobeTileCoordinate, Object> failures;
 
@@ -74,10 +78,12 @@ class GlobeOfflineTilePackManager {
   GlobeOfflineTilePackManager({
     required this.repository,
     required this.store,
+    this.digest,
   });
 
   final GlobeTileRepository repository;
   final GlobeOfflineTilePackStore store;
+  final GlobeOfflineTilePackDigest? digest;
 
   Future<GlobeOfflineTilePackDownloadResult> download({
     required GlobeOfflineTilePackManifest manifest,
@@ -122,18 +128,31 @@ class GlobeOfflineTilePackManager {
       );
     }
 
-    // Inspect existing payloads first. This makes resume accounting and quota
-    // checks accurate before any additional network work begins.
+    if (manifest.integrity.isNotEmpty && digest == null) {
+      throw StateError('This manifest requires a digest implementation.');
+    }
+    if (manifest.integrity.any((item) => item.algorithm != digest?.algorithm)) {
+      throw ArgumentError('Manifest digest algorithm does not match the verifier.');
+    }
+
+    // Verify existing payloads before reuse; corrupt bytes are reacquired.
     final pending = <GlobeTileCoordinate>[];
     var reused = 0;
+    var corrupt = 0;
     var bytesStored = 0;
     for (final tile in manifest.tiles) {
       final existing = await store.readTile(manifest.packId, tile);
       if (existing == null) {
         pending.add(tile);
       } else {
-        reused++;
-        bytesStored += existing.lengthInBytes;
+        final expected = manifest.integrityFor(tile);
+        if (expected != null && digest!.digest(existing) != expected.digest) {
+          corrupt++;
+          pending.add(tile);
+        } else {
+          reused++;
+          bytesStored += existing.lengthInBytes;
+        }
       }
     }
     if (maxBytes != null && bytesStored > maxBytes) {
@@ -159,6 +178,7 @@ class GlobeOfflineTilePackManager {
           downloadedTiles: downloaded,
           reusedTiles: reused,
           failedTiles: failures.length,
+          corruptTiles: corrupt,
           bytesStored: bytesStored,
         ),
       );
@@ -184,6 +204,10 @@ class GlobeOfflineTilePackManager {
             }
             if (bytes == null || bytes.isEmpty) {
               throw StateError('Tile source returned no payload for $tile.');
+            }
+            final expected = manifest.integrityFor(tile);
+            if (expected != null && digest!.digest(bytes) != expected.digest) {
+              throw StateError('Downloaded tile failed digest verification.');
             }
             final nextBytes = bytesStored + bytes.lengthInBytes;
             if (maxBytes != null && nextBytes > maxBytes) {
@@ -247,6 +271,7 @@ class GlobeOfflineTilePackManager {
       totalTiles: manifest.tileCount,
       downloadedTiles: downloaded,
       reusedTiles: reused,
+      corruptTiles: corrupt,
       bytesStored: bytesStored,
       failures: failures,
     );
