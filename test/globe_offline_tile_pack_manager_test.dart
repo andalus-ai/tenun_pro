@@ -13,7 +13,8 @@ class _MemoryPackStore
   final manifests = <String, GlobeOfflineTilePackManifest>{};
   final tiles = <String, Uint8List>{};
   final journals = <String, GlobeOfflineTilePackJournal>{};
-  bool failJournalWrites = false;
+  int? failOnJournalWriteNumber;
+  int journalWriteCount = 0;
   final _operationTails = <String, Future<void>>{};
 
   @override
@@ -83,7 +84,10 @@ class _MemoryPackStore
 
   @override
   Future<void> writeJournal(GlobeOfflineTilePackJournal journal) async {
-    if (failJournalWrites) throw StateError('journal storage unavailable');
+    journalWriteCount++;
+    if (journalWriteCount == failOnJournalWriteNumber) {
+      throw StateError('journal storage unavailable');
+    }
     journals[journal.manifest.packId] = journal;
   }
 
@@ -279,32 +283,33 @@ void main() {
       expect(journal.committedTiles.toSet(), tiles.toSet());
     });
 
-    test('surfaces journal persistence failure without losing committed tiles', () async {
+    test('surfaces journal write failure and recovers committed tile on retry', () async {
       final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
-      final store = _MemoryPackStore();
+      final store = _MemoryPackStore()..failOnJournalWriteNumber = 2;
+      final source = _FakeTileSource();
       final manager = GlobeOfflineTilePackManager(
-        repository: GlobeTileRepository(source: _FakeTileSource()),
+        repository: GlobeTileRepository(source: source),
         store: store,
       );
 
-      // The first checkpoint succeeds; the post-tile checkpoint fails.
-      var writes = 0;
-      store.failJournalWrites = false;
-      final originalWriteJournal = store.writeJournal;
-      // Use a delegating store behavior to fail after the initial in-progress
-      // record has been saved.
-      store.journals.clear();
       await expectLater(
         manager.download(manifest: _manifest([tile])),
-        completes,
+        throwsA(isA<GlobeOfflineTilePackJournalWriteException>()),
       );
       expect(await store.readTile('pack', tile), isNotNull);
-      expect((await store.readJournal('pack'))!.status,
-          GlobeOfflineTilePackJournalStatus.completed);
-      expect(writes, 0);
-      // Keep the local references explicit; this test also documents that
-      // deletion removes the journal together with the pack.
-      expect(originalWriteJournal, isNotNull);
+      expect(
+        (await store.readJournal('pack'))!.status,
+        GlobeOfflineTilePackJournalStatus.inProgress,
+      );
+
+      store.failOnJournalWriteNumber = null;
+      final resumed = await manager.download(manifest: _manifest([tile]));
+
+      expect(resumed.recoveredFromJournal, isTrue);
+      expect(resumed.reusedTiles, 1);
+      expect(resumed.downloadedTiles, 0);
+      expect(resumed.isComplete, isTrue);
+      expect(source.calls[tile], 1);
     });
 
     test('restarts journal when the saved plan no longer matches', () async {
