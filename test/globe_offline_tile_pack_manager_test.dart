@@ -277,6 +277,7 @@ void main() {
   });
 
 
+  group('GlobeOfflineTilePackIntegrity', () {
     test('replaces corrupt resumed payloads after checksum verification', () async {
       final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
       final store = _MemoryPackStore();
@@ -419,6 +420,9 @@ void main() {
       expect(inspection.presentTiles, 0);
     });
 
+  });
+
+  group('GlobeOfflineTilePackLifecycle', () {
     test('reports unsupported manifest listing for legacy stores', () async {
       final store = _LegacyPackStore();
       await expectLater(
