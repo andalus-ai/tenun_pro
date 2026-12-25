@@ -253,3 +253,12 @@ abstract interface class GlobeOfflineTilePackStore {
 
   Future<void> deletePack(String packId);
 }
+
+/// Optional catalog capability for stores that can enumerate saved packs.
+///
+/// Kept separate from [GlobeOfflineTilePackStore] so existing store adapters
+/// remain source-compatible. Returned manifests should be stable snapshots.
+abstract interface class GlobeOfflineTilePackCatalog
+    implements GlobeOfflineTilePackStore {
+  Future<List<GlobeOfflineTilePackManifest>> listManifests();
+}
