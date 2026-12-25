@@ -191,7 +191,9 @@ class GlobeOfflineTilePackManifest {
     this.license,
     this.scheme = GlobeTileScheme.xyz,
     this.estimatedBytes,
-  }) : tiles = List.unmodifiable(tiles) {
+    Iterable<GlobeOfflineTilePackTileIntegrity> integrity = const [],
+  }) : tiles = List.unmodifiable(tiles),
+       integrity = List.unmodifiable(integrity) {
     if (packId.trim().isEmpty ||
         sourceId.trim().isEmpty ||
         sourceName.trim().isEmpty ||
@@ -204,6 +206,16 @@ class GlobeOfflineTilePackManifest {
     }
     if (estimatedBytes != null && estimatedBytes! < 0) {
       throw ArgumentError.value(estimatedBytes, 'estimatedBytes');
+    }
+    final tileSet = this.tiles.toSet();
+    if (tileSet.length != this.tiles.length) {
+      throw ArgumentError('Manifest tiles must be unique.');
+    }
+    final integrityTiles = <GlobeTileCoordinate>{};
+    for (final item in this.integrity) {
+      if (!tileSet.contains(item.tile) || !integrityTiles.add(item.tile)) {
+        throw ArgumentError('Integrity entries must reference unique manifest tiles.');
+      }
     }
     for (final tile in this.tiles) {
       if (tile.zoom < minZoom || tile.zoom > maxZoom) {
@@ -225,8 +237,30 @@ class GlobeOfflineTilePackManifest {
   final List<GlobeTileCoordinate> tiles;
   final int? estimatedBytes;
   final DateTime createdAt;
+  final List<GlobeOfflineTilePackTileIntegrity> integrity;
+
+  GlobeOfflineTilePackTileIntegrity? integrityFor(GlobeTileCoordinate tile) {
+    for (final item in integrity) {
+      if (item.tile == tile) return item;
+    }
+    return null;
+  }
 
   int get tileCount => tiles.length;
+}
+
+/// Expected encoded-payload digest for one canonical tile coordinate.
+class GlobeOfflineTilePackTileIntegrity {
+  const GlobeOfflineTilePackTileIntegrity({required this.tile, required this.algorithm, required this.digest});
+  final GlobeTileCoordinate tile;
+  final String algorithm;
+  final String digest;
+}
+
+/// Computes a stable digest for encoded tile bytes.
+abstract interface class GlobeOfflineTilePackDigest {
+  String get algorithm;
+  String digest(Uint8List bytes);
 }
 
 /// Persistence SPI for offline packs.
