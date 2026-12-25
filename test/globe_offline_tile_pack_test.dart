@@ -10,6 +10,13 @@ const _source = GlobeTileSourceMetadata(
   maxZoom: 5,
 );
 
+const _smallRegion = GlobeTileRegion(
+  west: -10,
+  south: -10,
+  east: 10,
+  north: 10,
+);
+
 void main() {
   group('GlobeOfflineTilePackPlanner', () {
     test('plans a world region at zoom zero', () {
@@ -53,32 +60,16 @@ void main() {
       );
     });
 
-    test('enumerates every requested zoom and returns deterministic order', () {
-      final args = {
-        'source': _source,
-        'region': const GlobeTileRegion(
-          west: -10,
-          south: -10,
-          east: 10,
-          north: 10,
-        ),
-        'minZoom': 1,
-        'maxZoom': 3,
-      };
+    test('enumerates every requested zoom in deterministic order', () {
       final first = GlobeOfflineTilePackPlanner.plan(
-        source: args['source']! as GlobeTileSourceMetadata,
-        region: args['region']! as GlobeTileRegion,
-        minZoom: args['minZoom']! as int,
-        maxZoom: args['maxZoom']! as int,
+        source: _source,
+        region: _smallRegion,
+        minZoom: 1,
+        maxZoom: 3,
       );
       final second = GlobeOfflineTilePackPlanner.plan(
         source: _source,
-        region: const GlobeTileRegion(
-          west: -10,
-          south: -10,
-          east: 10,
-          north: 10,
-        ),
+        region: _smallRegion,
         minZoom: 1,
         maxZoom: 3,
       );
@@ -88,7 +79,7 @@ void main() {
     });
 
     test('enforces provider zoom limits and maximum tile budget', () {
-      const region = GlobeTileRegion(
+      const world = GlobeTileRegion(
         west: -180,
         south: -80,
         east: 180,
@@ -97,7 +88,7 @@ void main() {
       expect(
         () => GlobeOfflineTilePackPlanner.plan(
           source: _source,
-          region: region,
+          region: world,
           minZoom: 0,
           maxZoom: 6,
         ),
@@ -106,7 +97,7 @@ void main() {
       expect(
         () => GlobeOfflineTilePackPlanner.plan(
           source: _source,
-          region: region,
+          region: world,
           minZoom: 0,
           maxZoom: 3,
           maxTiles: 2,
@@ -133,12 +124,7 @@ void main() {
       expect(
         () => GlobeOfflineTilePackPlanner.plan(
           source: _source,
-          region: const GlobeTileRegion(
-            west: -10,
-            south: -10,
-            east: 10,
-            north: 10,
-          ),
+          region: _smallRegion,
           minZoom: 0,
           maxZoom: 0,
           estimatedBytesPerTile: -1,
@@ -160,12 +146,7 @@ void main() {
           minZoom: 0,
           maxZoom: 3,
         ),
-        region: const GlobeTileRegion(
-          west: -1,
-          south: -1,
-          east: 1,
-          north: 1,
-        ),
+        region: _smallRegion,
         minZoom: 1,
         maxZoom: 1,
         estimatedBytesPerTile: 100,
@@ -193,12 +174,7 @@ void main() {
           sourceId: 'source',
           sourceName: 'Source',
           attribution: 'Attribution',
-          region: const GlobeTileRegion(
-            west: -1,
-            south: -1,
-            east: 1,
-            north: 1,
-          ),
+          region: _smallRegion,
           minZoom: 1,
           maxZoom: 1,
           tiles: const [],
@@ -212,12 +188,7 @@ void main() {
           sourceId: 'source',
           sourceName: 'Source',
           attribution: 'Attribution',
-          region: const GlobeTileRegion(
-            west: -1,
-            south: -1,
-            east: 1,
-            north: 1,
-          ),
+          region: _smallRegion,
           minZoom: 1,
           maxZoom: 1,
           tiles: const [GlobeTileCoordinate(zoom: 2, x: 0, y: 0)],
