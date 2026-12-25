@@ -128,8 +128,9 @@ checks the store for each planned tile and reuses payloads already present.
 Each successful tile payload is written before it is counted as complete.
 After interruption or failures, call the manager again with the same manifest
 and store to fetch only missing tiles. The store implementation must make
-individual tile writes durable/atomic and coordinate pack deletion with active
-operations at the application level.
+individual tile writes durable/atomic. Use the optional operation coordinator
+to serialize deletion with active operations, or coordinate them at the
+application level when the store does not provide that capability.
 
 When the store implements `GlobeOfflineTilePackOperationCoordinator`, the
 manager holds the per-pack exclusive operation lock for the full acquisition,
