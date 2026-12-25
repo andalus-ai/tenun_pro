@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'globe_offline_tile_pack.dart';
 import 'globe_tiles.dart';
 
@@ -110,7 +108,8 @@ class GlobeOfflineTilePackManager {
         'source "${source.id}".',
       );
     }
-    if (manifest.minZoom < source.minZoom ||
+    if (manifest.scheme != source.scheme ||
+        manifest.minZoom < source.minZoom ||
         manifest.maxZoom > source.maxZoom) {
       throw ArgumentError('Manifest zoom range is not supported by this source.');
     }
@@ -178,6 +177,7 @@ class GlobeOfflineTilePackManager {
           if (token.isCancelled || quotaReached) break;
           try {
             final bytes = await repository.getTile(tile);
+            if (token.isCancelled || quotaReached) break;
             if (bytes == null || bytes.isEmpty) {
               throw StateError('Tile source returned no payload for $tile.');
             }
@@ -221,6 +221,16 @@ class GlobeOfflineTilePackManager {
         ? pending.length
         : maxConcurrentDownloads;
     await Future.wait(List.generate(workerCount, (_) => worker()));
+
+    if (quotaReached && !token.isCancelled) {
+      final quotaError = StateError(
+        'The configured storage quota ($maxBytes bytes) was reached.',
+      );
+      for (final tile in pending.skip(nextIndex)) {
+        failures.putIfAbsent(tile, () => quotaError);
+      }
+      emitProgress();
+    }
 
     final status = token.isCancelled
         ? GlobeOfflineTilePackDownloadStatus.cancelled
