@@ -177,7 +177,11 @@ class GlobeOfflineTilePackManager {
           if (token.isCancelled || quotaReached) break;
           try {
             final bytes = await repository.getTile(tile);
-            if (token.isCancelled || quotaReached) break;
+            if (token.isCancelled) break;
+            if (quotaReached) {
+              lastError = StateError('The configured storage quota was reached.');
+              break;
+            }
             if (bytes == null || bytes.isEmpty) {
               throw StateError('Tile source returned no payload for $tile.');
             }
