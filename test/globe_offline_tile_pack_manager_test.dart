@@ -178,10 +178,11 @@ void main() {
     });
 
     test('enforces actual byte quota and reports tiles not acquired', () async {
-      final tiles = List.generate(
-        3,
-        (index) => GlobeTileCoordinate(zoom: 1, x: index, y: 0),
-      );
+      final tiles = [
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 1),
+      ];
       final source = _FakeTileSource(payloadSize: 4);
       final manager = GlobeOfflineTilePackManager(
         repository: GlobeTileRepository(source: source),
