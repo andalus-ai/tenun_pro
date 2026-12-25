@@ -243,6 +243,15 @@ class GlobeOfflineTilePackLifecycle {
       if (totalBytes <= maxBytes) break;
       final coordinator = store;
       Future<bool> deleteIfUnused() async {
+        final retentionStore = store;
+        if (retentionStore is GlobeOfflineTilePackRetentionStore) {
+          final latestRetention =
+              await retentionStore.readRetention(packId);
+          if (latestRetention?.isPinned ?? false) {
+            pinned.add(packId);
+            return false;
+          }
+        }
         final registry = store;
         if (registry is GlobeOfflineTilePackUseRegistry &&
             await registry.isPackInUse(packId)) {
