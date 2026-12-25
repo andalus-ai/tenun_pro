@@ -95,11 +95,24 @@ convert y to TMS only when issuing provider requests.
 
 `GlobeOfflineTilePackStore` is the persistence boundary for manifests and
 encoded tile bytes. Implement it with the application's preferred filesystem,
-database, or platform storage. Keep tile writes durable before recording them
-as complete in any downloader progress state, and delete pack metadata and
-payloads together. The storage SPI is provider-neutral: it does not prescribe a filesystem,
+database, or platform storage. A successful `writeTile` must durably replace
+one tile payload as a whole; readers must never observe a partial payload.
+Stores that expose `GlobeOfflineTilePackAtomicWriter` make this per-tile
+atomicity explicit through `writeTileAtomically`. This is not a transaction
+covering every tile in a pack. Delete pack metadata and payloads together.
+The storage SPI is provider-neutral: it does not prescribe a filesystem,
 database, or platform persistence implementation, and it does not turn
 `GlobeMemoryTileCache` into persistent storage.
+
+Stores may additionally implement
+`GlobeOfflineTilePackOperationCoordinator`. Its `runExclusive` capability
+serializes acquisition, inspection, and deletion for one pack id. A persistent
+adapter can back this with a database transaction, OS file lock, or durable
+lease to coordinate multiple manager instances and processes. An in-memory
+mutex only coordinates callers sharing that adapter instance. The capability
+is optional to preserve existing store implementations; without it, the
+application remains responsible for coordinating concurrent operations.
+Adapters must release their lock after both successful and failed callbacks.
 
 ## Offline tile-pack acquisition
 
@@ -118,6 +131,11 @@ and store to fetch only missing tiles. The store implementation must make
 individual tile writes durable/atomic and coordinate pack deletion with active
 operations at the application level.
 
+When the store implements `GlobeOfflineTilePackOperationCoordinator`, the
+manager holds the per-pack exclusive operation lock for the full acquisition,
+including source reads and tile commits. Tile writes use
+`GlobeOfflineTilePackAtomicWriter` when available; otherwise the base store's
+`writeTile` contract still requires an atomic, durable single-tile replacement.
 The manager does not own or dispose the repository, source, or store. It does
 not implement HTTP, persistent storage, background execution, or platform
 notifications. Cancellation is cooperative; an in-flight source request may
@@ -151,10 +169,11 @@ per tile. When supplied with a digest verifier, it also verifies manifest
 checksums and reports corrupt payloads separately from missing data.
 
 Deletion delegates to the store so the adapter can remove metadata and payloads
-according to its own transaction model. The caller must coordinate deletion
-with active downloads and readers for that pack. This API does not claim
-cross-manager or cross-process locking; adapters requiring that guarantee
-should enforce it at the persistence boundary.
+according to its own transaction model. Inspection and deletion use the same
+optional per-pack operation coordinator as acquisition. If the store does not
+implement that capability, the application must coordinate downloads,
+inspection, and deletion itself. Cross-instance/process safety is provided
+only when the adapter's coordinator actually spans those instances/processes.
 
 ## Decoded image ownership
 
