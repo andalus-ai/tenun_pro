@@ -1,11 +1,36 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun_pro/tenun_pro_globe.dart';
 
-class _MemoryPackStore implements GlobeOfflineTilePackCatalog {
+class _MemoryPackStore
+    implements
+        GlobeOfflineTilePackCatalog,
+        GlobeOfflineTilePackAtomicWriter,
+        GlobeOfflineTilePackOperationCoordinator {
   final manifests = <String, GlobeOfflineTilePackManifest>{};
   final tiles = <String, Uint8List>{};
+  final _operationTails = <String, Future<void>>{};
+
+  @override
+  Future<T> runExclusive<T>(
+    String packId,
+    Future<T> Function() operation,
+  ) async {
+    final previous = _operationTails[packId] ?? Future<void>.value();
+    final release = Completer<void>();
+    _operationTails[packId] = release.future;
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release.complete();
+      if (identical(_operationTails[packId], release.future)) {
+        _operationTails.remove(packId);
+      }
+    }
+  }
 
   String _key(String packId, GlobeTileCoordinate tile) =>
       '$packId/${tile.zoom}/${tile.x}/${tile.y}';
@@ -31,6 +56,14 @@ class _MemoryPackStore implements GlobeOfflineTilePackCatalog {
   ) async {
     tiles[_key(packId, coordinate)] = Uint8List.fromList(bytes);
   }
+
+  @override
+  Future<void> writeTileAtomically(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  ) =>
+      writeTile(packId, coordinate, bytes);
 
   @override
   Future<Uint8List?> readTile(
@@ -173,6 +206,39 @@ void main() {
       expect(second.downloadedTiles, 0);
       expect(second.reusedTiles, 2);
       expect(source.calls.values, everyElement(1));
+    });
+
+    test('serializes acquisition across managers sharing a store', () async {
+      final tiles = [
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+      ];
+      final source = _FakeTileSource(delay: const Duration(milliseconds: 5));
+      final store = _MemoryPackStore();
+      final firstManager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+      );
+      final secondManager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+      );
+
+      final results = await Future.wait([
+        firstManager.download(manifest: _manifest(tiles)),
+        secondManager.download(manifest: _manifest(tiles)),
+      ]);
+
+      expect(
+        results.map((result) => result.downloadedTiles).reduce((a, b) => a + b),
+        2,
+      );
+      expect(
+        results.map((result) => result.reusedTiles).reduce((a, b) => a + b),
+        2,
+      );
+      expect(source.calls.values, everyElement(1));
+      expect(store.tiles.length, 2);
     });
 
     test('retries failed requests and stores successful retry payloads', () async {
@@ -380,6 +446,24 @@ void main() {
       expect(complete.presentTiles, 2);
       expect(complete.encodedBytes, 5);
       expect(await lifecycle.inspectPack('unknown'), isNull);
+    });
+
+    test('deletion waits for an active acquisition on the same store', () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final source = _FakeTileSource(delay: const Duration(milliseconds: 15));
+      final store = _MemoryPackStore();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+      );
+      final download = manager.download(manifest: _manifest([tile]));
+
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      await const GlobeOfflineTilePackLifecycle(store).deletePack('pack');
+      await download;
+
+      expect(store.manifests, isEmpty);
+      expect(store.tiles, isEmpty);
     });
 
     test('deletes manifest and tile payloads together', () async {
