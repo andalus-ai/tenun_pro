@@ -284,7 +284,8 @@ void main() {
       await store.saveManifest(older);
       await store.saveManifest(newer);
 
-      final packs = await const GlobeOfflineTilePackLifecycle(store).listPacks();
+      final packs =
+          await const GlobeOfflineTilePackLifecycle(store).listPacks();
 
       expect(packs.map((pack) => pack.packId), ['newer', 'pack']);
     });
@@ -320,7 +321,10 @@ void main() {
         Uint8List.fromList([4, 5]),
       );
       final complete = await lifecycle.inspectPack('pack');
-      expect(complete!.availability, GlobeOfflineTilePackAvailability.complete);
+      expect(
+        complete!.availability,
+        GlobeOfflineTilePackAvailability.complete,
+      );
       expect(complete.presentTiles, 2);
       expect(complete.encodedBytes, 5);
       expect(await lifecycle.inspectPack('unknown'), isNull);
@@ -332,7 +336,11 @@ void main() {
         const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
       ]);
       await store.saveManifest(manifest);
-      await store.writeTile('pack', manifest.tiles.single, Uint8List.fromList([1]));
+      await store.writeTile(
+        'pack',
+        manifest.tiles.single,
+        Uint8List.fromList([1]),
+      );
 
       await const GlobeOfflineTilePackLifecycle(store).deletePack('pack');
 
@@ -355,7 +363,8 @@ class _LegacyPackStore implements GlobeOfflineTilePackStore {
   Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) async {}
 
   @override
-  Future<GlobeOfflineTilePackManifest?> readManifest(String packId) async => null;
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId) async =>
+      null;
 
   @override
   Future<void> writeTile(
