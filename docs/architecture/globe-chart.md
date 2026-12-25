@@ -97,9 +97,9 @@ convert y to TMS only when issuing provider requests.
 encoded tile bytes. Implement it with the application's preferred filesystem,
 database, or platform storage. Keep tile writes durable before recording them
 as complete in any downloader progress state, and delete pack metadata and
-payloads together. The current milestone provides planning, metadata, and the
-storage SPI only: it does not download tiles, implement resumability, enforce
-device storage quotas, or turn `GlobeMemoryTileCache` into persistent storage.
+payloads together. The storage SPI is provider-neutral: it does not prescribe a filesystem,
+database, or platform persistence implementation, and it does not turn
+`GlobeMemoryTileCache` into persistent storage.
 
 ## Offline tile-pack acquisition
 
@@ -122,6 +122,22 @@ The manager does not own or dispose the repository, source, or store. It does
 not implement HTTP, persistent storage, background execution, or platform
 notifications. Cancellation is cooperative; an in-flight source request may
 finish before its worker observes the cancellation signal.
+
+## Offline tile-pack lifecycle
+
+`GlobeOfflineTilePackLifecycle` lists, inspects, and deletes saved packs. A
+store can opt into manifest enumeration by implementing the separate
+`GlobeOfflineTilePackCatalog` capability; keeping this optional avoids forcing
+existing `GlobeOfflineTilePackStore` adapters to add a listing method.
+Inspection checks each manifest coordinate and reports missing/present tile
+counts and encoded bytes. It is a point-in-time presence check, not image
+validation or checksum verification, and costs one store read per tile.
+
+Deletion delegates to the store so the adapter can remove metadata and payloads
+according to its own transaction model. The caller must coordinate deletion
+with active downloads and readers for that pack. This API does not claim
+cross-manager or cross-process locking; adapters requiring that guarantee
+should enforce it at the persistence boundary.
 
 ## Decoded image ownership
 
