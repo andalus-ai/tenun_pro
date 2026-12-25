@@ -93,7 +93,18 @@ class _FakeTileSource implements GlobeRasterTileSource {
   }
 }
 
-GlobeOfflineTilePackManifest _manifest(List<GlobeTileCoordinate> tiles) =>
+class _TestDigest implements GlobeOfflineTilePackDigest {
+  @override
+  String get algorithm => 'test-sum-v1';
+  @override
+  String digest(Uint8List bytes) =>
+      '${bytes.fold<int>(0, (sum, byte) => sum + byte)}:${bytes.length}';
+}
+
+GlobeOfflineTilePackManifest _manifest(
+  List<GlobeTileCoordinate> tiles, {
+  Iterable<GlobeOfflineTilePackTileIntegrity> integrity = const [],
+}) =>
     GlobeOfflineTilePackManifest(
       packId: 'pack',
       sourceId: 'source',
@@ -109,6 +120,7 @@ GlobeOfflineTilePackManifest _manifest(List<GlobeTileCoordinate> tiles) =>
       maxZoom: 1,
       tiles: tiles,
       createdAt: DateTime.utc(2026),
+      integrity: integrity,
     );
 
 void main() {
@@ -263,6 +275,44 @@ void main() {
       );
     });
   });
+
+
+    test('replaces corrupt resumed payloads after checksum verification', () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final store = _MemoryPackStore();
+      await store.writeTile('pack', tile, Uint8List.fromList([9, 9]));
+      final manifest = _manifest([tile], integrity: [
+        GlobeOfflineTilePackTileIntegrity(
+          tile: tile, algorithm: 'test-sum-v1', digest: '0:3',
+        ),
+      ]);
+      final source = _FakeTileSource();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+        digest: _TestDigest(),
+      );
+      final result = await manager.download(manifest: manifest);
+      expect(result.corruptTiles, 1);
+      expect(result.downloadedTiles, 1);
+      expect(result.reusedTiles, 0);
+      expect(result.isComplete, isTrue);
+      expect(await store.readTile('pack', tile), Uint8List(3));
+    });
+
+    test('rejects checksum manifests without a matching verifier', () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: _FakeTileSource()),
+        store: _MemoryPackStore(),
+      );
+      final manifest = _manifest([tile], integrity: [
+        GlobeOfflineTilePackTileIntegrity(
+          tile: tile, algorithm: 'test-sum-v1', digest: '0:3',
+        ),
+      ]);
+      await expectLater(manager.download(manifest: manifest), throwsStateError);
+    });
 
   group('GlobeOfflineTilePackLifecycle', () {
     test('lists manifests in deterministic newest-first order', () async {
