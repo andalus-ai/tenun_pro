@@ -262,3 +262,32 @@ abstract interface class GlobeOfflineTilePackCatalog
     implements GlobeOfflineTilePackStore {
   Future<List<GlobeOfflineTilePackManifest>> listManifests();
 }
+
+/// Optional store capability for atomic replacement of one tile payload.
+///
+/// Implementations must make the new payload visible wholly or not at all;
+/// readers must never observe a partially written tile. This is a per-tile
+/// guarantee, not an all-or-nothing transaction across an entire pack.
+abstract interface class GlobeOfflineTilePackAtomicWriter
+    implements GlobeOfflineTilePackStore {
+  Future<void> writeTileAtomically(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  );
+}
+
+/// Optional store capability for serializing operations on one pack.
+///
+/// The callback must not begin until the pack lock is acquired, and the lock
+/// must be released on both success and failure. Persistent adapters may
+/// implement this with a database transaction, OS file lock, or lease to
+/// coordinate separate manager instances and processes. An in-memory mutex
+/// only coordinates callers sharing that adapter instance.
+abstract interface class GlobeOfflineTilePackOperationCoordinator
+    implements GlobeOfflineTilePackStore {
+  Future<T> runExclusive<T>(
+    String packId,
+    Future<T> Function() operation,
+  );
+}
