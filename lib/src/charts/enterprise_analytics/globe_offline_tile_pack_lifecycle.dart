@@ -59,9 +59,18 @@ class GlobeOfflineTilePackLifecycle {
 
   /// Returns null when [packId] has no saved manifest.
   ///
-  /// The result is a snapshot; concurrent writes may change availability
-  /// immediately after this method returns.
-  Future<GlobeOfflineTilePackInspection?> inspectPack(String packId) async {
+  /// The operation is serialized with acquisition/deletion only when the store
+  /// implements [GlobeOfflineTilePackOperationCoordinator]. The result remains
+  /// a point-in-time snapshot after the lock is released.
+  Future<GlobeOfflineTilePackInspection?> inspectPack(String packId) {
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
+      return candidate.runExclusive(packId, () => _inspectUnlocked(packId));
+    }
+    return _inspectUnlocked(packId);
+  }
+
+  Future<GlobeOfflineTilePackInspection?> _inspectUnlocked(String packId) async {
     final manifest = await store.readManifest(packId);
     if (manifest == null) return null;
 
@@ -98,5 +107,11 @@ class GlobeOfflineTilePackLifecycle {
   /// The caller must coordinate deletion with downloads/reads using the same
   /// pack id. This package deliberately does not claim cross-instance or
   /// cross-process locking; persistent adapters may provide that guarantee.
-  Future<void> deletePack(String packId) => store.deletePack(packId);
+  Future<void> deletePack(String packId) {
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
+      return candidate.runExclusive(packId, () => store.deletePack(packId));
+    }
+    return store.deletePack(packId);
+  }
 }
