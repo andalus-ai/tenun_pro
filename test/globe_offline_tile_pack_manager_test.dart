@@ -9,7 +9,8 @@ class _MemoryPackStore
         GlobeOfflineTilePackCatalog,
         GlobeOfflineTilePackAtomicWriter,
         GlobeOfflineTilePackOperationCoordinator,
-        GlobeOfflineTilePackJournalStore {
+        GlobeOfflineTilePackJournalStore,
+        GlobeOfflineTilePackTileReconciler {
   final manifests = <String, GlobeOfflineTilePackManifest>{};
   final tiles = <String, Uint8List>{};
   final journals = <String, GlobeOfflineTilePackJournal>{};
@@ -89,6 +90,22 @@ class _MemoryPackStore
       throw StateError('journal storage unavailable');
     }
     journals[journal.manifest.packId] = journal;
+  }
+
+  @override
+  Future<int> removeUnreferencedTiles(
+    String packId,
+    Set<GlobeTileCoordinate> retainedTiles,
+  ) async {
+    final prefix = '$packId/';
+    final retainedKeys = retainedTiles.map((tile) => _key(packId, tile)).toSet();
+    final staleKeys = tiles.keys
+        .where((key) => key.startsWith(prefix) && !retainedKeys.contains(key))
+        .toList();
+    for (final key in staleKeys) {
+      tiles.remove(key);
+    }
+    return staleKeys.length;
   }
 
   @override
@@ -310,6 +327,32 @@ void main() {
       expect(resumed.downloadedTiles, 0);
       expect(resumed.isComplete, isTrue);
       expect(source.calls[tile], 1);
+    });
+
+    test('prunes orphan payloads when a pack id is reused for a new plan', () async {
+      final oldTile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final retainedTile = const GlobeTileCoordinate(zoom: 1, x: 1, y: 0);
+      final orphanTile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 1);
+      final store = _MemoryPackStore();
+      await store.saveManifest(_manifest([oldTile]));
+      await store.writeTile('pack', oldTile, Uint8List.fromList([1]));
+      // Also simulate a payload orphaned by a crash in an earlier operation.
+      await store.writeTile('pack', orphanTile, Uint8List.fromList([2]));
+
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: _FakeTileSource()),
+        store: store,
+      );
+      final result = await manager.download(
+        manifest: _manifest([retainedTile]),
+      );
+
+      expect(result.isComplete, isTrue);
+      expect(result.prunedTiles, 2);
+      expect(await store.readTile('pack', oldTile), isNull);
+      expect(await store.readTile('pack', orphanTile), isNull);
+      expect(await store.readTile('pack', retainedTile), isNotNull);
+      expect((await store.readManifest('pack'))!.tiles, [retainedTile]);
     });
 
     test('restarts journal when the saved plan no longer matches', () async {

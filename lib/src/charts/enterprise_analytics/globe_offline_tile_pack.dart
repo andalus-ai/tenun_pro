@@ -405,3 +405,19 @@ abstract interface class GlobeOfflineTilePackJournalStore
 
   Future<void> writeJournal(GlobeOfflineTilePackJournal journal);
 }
+
+/// Optional capability for reconciling payloads left behind by an older plan.
+///
+/// Implementations remove every stored tile for [packId] whose canonical XYZ
+/// coordinate is not in [retainedTiles], and return the number removed. The
+/// operation must be serialized with pack acquisition/deletion by the
+/// [GlobeOfflineTilePackOperationCoordinator] when concurrent access is
+/// possible. Stores that cannot enumerate their tile keys can omit this
+/// capability; their existing behavior remains unchanged.
+abstract interface class GlobeOfflineTilePackTileReconciler
+    implements GlobeOfflineTilePackStore {
+  Future<int> removeUnreferencedTiles(
+    String packId,
+    Set<GlobeTileCoordinate> retainedTiles,
+  );
+}
