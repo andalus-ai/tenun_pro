@@ -314,6 +314,7 @@ void main() {
       ]);
       await expectLater(manager.download(manifest: manifest), throwsStateError);
     });
+  });
 
   group('GlobeOfflineTilePackLifecycle', () {
     test('lists manifests in deterministic newest-first order', () async {
@@ -419,10 +420,9 @@ void main() {
       expect(inspection.corruptTiles, 1);
       expect(inspection.presentTiles, 0);
     });
-
   });
 
-  group('GlobeOfflineTilePackLifecycle', () {
+  group('GlobeOfflineTilePackLegacyStore', () {
     test('reports unsupported manifest listing for legacy stores', () async {
       final store = _LegacyPackStore();
       await expectLater(
