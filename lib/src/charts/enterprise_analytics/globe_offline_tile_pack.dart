@@ -302,3 +302,106 @@ abstract interface class GlobeOfflineTilePackCatalog
     implements GlobeOfflineTilePackStore {
   Future<List<GlobeOfflineTilePackManifest>> listManifests();
 }
+
+/// Optional store capability for atomic replacement of one tile payload.
+///
+/// Implementations must make the new payload visible wholly or not at all;
+/// readers must never observe a partially written tile. This is a per-tile
+/// guarantee, not an all-or-nothing transaction across an entire pack.
+abstract interface class GlobeOfflineTilePackAtomicWriter
+    implements GlobeOfflineTilePackStore {
+  Future<void> writeTileAtomically(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  );
+}
+
+/// Optional store capability for serializing operations on one pack.
+///
+/// The callback must not begin until the pack lock is acquired, and the lock
+/// must be released on both success and failure. Persistent adapters may
+/// implement this with a database transaction, OS file lock, or lease to
+/// coordinate separate manager instances and processes. An in-memory mutex
+/// only coordinates callers sharing that adapter instance.
+abstract interface class GlobeOfflineTilePackOperationCoordinator
+    implements GlobeOfflineTilePackStore {
+  Future<T> runExclusive<T>(
+    String packId,
+    Future<T> Function() operation,
+  );
+}
+
+/// Durable state of an offline-pack acquisition operation.
+enum GlobeOfflineTilePackJournalStatus {
+  inProgress,
+  completed,
+  incomplete,
+  cancelled,
+}
+
+/// Crash-recovery checkpoint for one pack acquisition.
+///
+/// The journal is a recovery hint, not proof that a tile exists. On resume,
+/// the manager reconciles every coordinate against the store and verifies
+/// payload digests before deciding what can be reused.
+class GlobeOfflineTilePackJournal {
+  GlobeOfflineTilePackJournal({
+    required this.manifest,
+    required this.status,
+    required Iterable<GlobeTileCoordinate> committedTiles,
+    required this.updatedAt,
+  }) : committedTiles = List.unmodifiable(committedTiles) {
+    final allowed = manifest.tiles.toSet();
+    if (this.committedTiles.toSet().length != this.committedTiles.length ||
+        this.committedTiles.any((tile) => !allowed.contains(tile))) {
+      throw ArgumentError(
+        'Journal checkpoints must contain unique coordinates from the manifest.',
+      );
+    }
+  }
+
+  final GlobeOfflineTilePackManifest manifest;
+  final GlobeOfflineTilePackJournalStatus status;
+  final List<GlobeTileCoordinate> committedTiles;
+  final DateTime updatedAt;
+
+  /// Whether this checkpoint describes the same planned tile set and source.
+  ///
+  /// A changed plan starts a fresh journal; persisted tile bytes are still
+  /// independently checked by the manager before reuse.
+  bool matches(GlobeOfflineTilePackManifest candidate) {
+    if (manifest.packId != candidate.packId ||
+        manifest.sourceId != candidate.sourceId ||
+        manifest.scheme != candidate.scheme ||
+        manifest.minZoom != candidate.minZoom ||
+        manifest.maxZoom != candidate.maxZoom ||
+        manifest.tiles.length != candidate.tiles.length ||
+        manifest.integrity.length != candidate.integrity.length) {
+      return false;
+    }
+    final tiles = manifest.tiles.toSet();
+    if (candidate.tiles.any((tile) => !tiles.contains(tile))) return false;
+    for (final item in manifest.integrity) {
+      final other = candidate.integrityFor(item.tile);
+      if (other == null ||
+          other.algorithm != item.algorithm ||
+          other.digest != item.digest) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+/// Optional durable journal capability for crash recovery.
+///
+/// Implementations must durably replace a journal record before completing
+/// each method. The journal may lag a tile write if the process crashes
+/// between the two commits; recovery always reconciles against actual payloads.
+abstract interface class GlobeOfflineTilePackJournalStore
+    implements GlobeOfflineTilePackStore {
+  Future<GlobeOfflineTilePackJournal?> readJournal(String packId);
+
+  Future<void> writeJournal(GlobeOfflineTilePackJournal journal);
+}

@@ -95,11 +95,24 @@ convert y to TMS only when issuing provider requests.
 
 `GlobeOfflineTilePackStore` is the persistence boundary for manifests and
 encoded tile bytes. Implement it with the application's preferred filesystem,
-database, or platform storage. Keep tile writes durable before recording them
-as complete in any downloader progress state, and delete pack metadata and
-payloads together. The storage SPI is provider-neutral: it does not prescribe a filesystem,
+database, or platform storage. A successful `writeTile` must durably replace
+one tile payload as a whole; readers must never observe a partial payload.
+Stores that expose `GlobeOfflineTilePackAtomicWriter` make this per-tile
+atomicity explicit through `writeTileAtomically`. This is not a transaction
+covering every tile in a pack. Delete pack metadata and payloads together.
+The storage SPI is provider-neutral: it does not prescribe a filesystem,
 database, or platform persistence implementation, and it does not turn
 `GlobeMemoryTileCache` into persistent storage.
+
+Stores may additionally implement
+`GlobeOfflineTilePackOperationCoordinator`. Its `runExclusive` capability
+serializes acquisition, inspection, and deletion for one pack id. A persistent
+adapter can back this with a database transaction, OS file lock, or durable
+lease to coordinate multiple manager instances and processes. An in-memory
+mutex only coordinates callers sharing that adapter instance. The capability
+is optional to preserve existing store implementations; without it, the
+application remains responsible for coordinating concurrent operations.
+Adapters must release their lock after both successful and failed callbacks.
 
 ## Offline tile-pack acquisition
 
@@ -115,9 +128,15 @@ checks the store for each planned tile and reuses payloads already present.
 Each successful tile payload is written before it is counted as complete.
 After interruption or failures, call the manager again with the same manifest
 and store to fetch only missing tiles. The store implementation must make
-individual tile writes durable/atomic and coordinate pack deletion with active
-operations at the application level.
+individual tile writes durable/atomic. Use the optional operation coordinator
+to serialize deletion with active operations, or coordinate them at the
+application level when the store does not provide that capability.
 
+When the store implements `GlobeOfflineTilePackOperationCoordinator`, the
+manager holds the per-pack exclusive operation lock for the full acquisition,
+including source reads and tile commits. Tile writes use
+`GlobeOfflineTilePackAtomicWriter` when available; otherwise the base store's
+`writeTile` contract still requires an atomic, durable single-tile replacement.
 The manager does not own or dispose the repository, source, or store. It does
 not implement HTTP, persistent storage, background execution, or platform
 notifications. Cancellation is cooperative; an in-flight source request may
@@ -139,6 +158,37 @@ Manifests containing checksums require a matching digest implementation.
 Inspection can verify checksums when given the same implementation and reports
 corrupt tile counts; without a verifier, checksum inspection is not performed.
 
+### Durable operation journal and crash recovery
+
+Stores may additionally implement `GlobeOfflineTilePackJournalStore` to
+persist a `GlobeOfflineTilePackJournal` for each acquisition. The journal
+records the manifest, operation status, last committed-coordinate checkpoint,
+and update time. Adapters must durably replace journal records before
+acknowledging `writeJournal`.
+
+The manager writes an in-progress journal before downloading, checkpoints
+verified existing payloads and each newly committed tile, then records a
+terminal state (`completed`, `incomplete`, or `cancelled`). If the process
+stops unexpectedly, the last journal remains in progress. On the next run,
+the manager detects a matching non-terminal journal and reconciles it against
+the actual tile store: it reads every planned coordinate and verifies any
+declared digest before reusing bytes. This repairs the narrow crash window
+where a tile commit succeeded but its journal checkpoint did not.
+
+The tile store remains authoritative; journal coordinates are never trusted as
+proof that payloads exist. A changed plan starts a fresh journal. If a journal
+write fails, acquisition surfaces the persistence error rather than silently
+claiming a durable checkpoint. Stores without the optional journal capability
+retain the earlier store-driven resume behavior. The lifecycle API can expose
+a journal for diagnostics, while callers should use pack inspection to verify
+actual availability.
+
+The journal SPI does not provide a concrete database, filesystem, encryption,
+or cross-process locking implementation. Durable adapters should combine it
+with `GlobeOfflineTilePackOperationCoordinator` where operations can run
+concurrently. A store's `deletePack` implementation must remove its journal
+record together with the manifest and tile payloads.
+
 ## Offline tile-pack lifecycle
 
 `GlobeOfflineTilePackLifecycle` lists, inspects, and deletes saved packs. A
@@ -151,10 +201,11 @@ per tile. When supplied with a digest verifier, it also verifies manifest
 checksums and reports corrupt payloads separately from missing data.
 
 Deletion delegates to the store so the adapter can remove metadata and payloads
-according to its own transaction model. The caller must coordinate deletion
-with active downloads and readers for that pack. This API does not claim
-cross-manager or cross-process locking; adapters requiring that guarantee
-should enforce it at the persistence boundary.
+according to its own transaction model. Inspection and deletion use the same
+optional per-pack operation coordinator as acquisition. If the store does not
+implement that capability, the application must coordinate downloads,
+inspection, and deletion itself. Cross-instance/process safety is provided
+only when the adapter's coordinator actually spans those instances/processes.
 
 ## Decoded image ownership
 
