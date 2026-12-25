@@ -421,3 +421,39 @@ abstract interface class GlobeOfflineTilePackTileReconciler
     Set<GlobeTileCoordinate> retainedTiles,
   );
 }
+
+
+/// Optional retention metadata for offline-pack quota management.
+class GlobeOfflineTilePackRetention {
+  const GlobeOfflineTilePackRetention({
+    this.isPinned = false,
+    this.lastAccessedAt,
+  });
+
+  /// Pinned packs are never selected for automatic eviction.
+  final bool isPinned;
+
+  /// Most recent application-reported use; null falls back to manifest creation.
+  final DateTime? lastAccessedAt;
+}
+
+/// Optional persistence capability for pinning and LRU metadata.
+abstract interface class GlobeOfflineTilePackRetentionStore
+    implements GlobeOfflineTilePackStore {
+  Future<GlobeOfflineTilePackRetention?> readRetention(String packId);
+
+  Future<void> writeRetention(
+    String packId,
+    GlobeOfflineTilePackRetention retention,
+  );
+}
+
+/// Optional application-owned registry for packs currently in use.
+///
+/// Implementations should include readers/renderers that hold active tile
+/// leases, not only downloads. Use the operation coordinator as well to
+/// serialize deletion against acquisition and inspection.
+abstract interface class GlobeOfflineTilePackUseRegistry
+    implements GlobeOfflineTilePackStore {
+  Future<bool> isPackInUse(String packId);
+}
