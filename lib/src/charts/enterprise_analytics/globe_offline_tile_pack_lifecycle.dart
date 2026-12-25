@@ -1,7 +1,7 @@
 import 'globe_offline_tile_pack.dart';
 
 /// Availability of the payloads described by a saved manifest.
-enum GlobeOfflineTilePackAvailability { missing, partial, complete }
+enum GlobeOfflineTilePackAvailability { missing, partial, complete, corrupt }
 
 /// A point-in-time inventory of one offline tile pack.
 class GlobeOfflineTilePackInspection {
@@ -10,6 +10,7 @@ class GlobeOfflineTilePackInspection {
     required this.availability,
     required this.presentTiles,
     required this.missingTiles,
+    required this.corruptTiles,
     required this.encodedBytes,
   });
 
@@ -17,6 +18,7 @@ class GlobeOfflineTilePackInspection {
   final GlobeOfflineTilePackAvailability availability;
   final int presentTiles;
   final int missingTiles;
+  final int corruptTiles;
   final int encodedBytes;
 
   int get totalTiles => manifest.tileCount;
@@ -31,9 +33,10 @@ class GlobeOfflineTilePackInspection {
 /// cryptographic integrity. Stores that need stronger guarantees should
 /// validate checksums in their adapter.
 class GlobeOfflineTilePackLifecycle {
-  const GlobeOfflineTilePackLifecycle(this.store);
+  const GlobeOfflineTilePackLifecycle(this.store, {this.digest});
 
   final GlobeOfflineTilePackStore store;
+  final GlobeOfflineTilePackDigest? digest;
 
   /// Lists manifests when the store implements [GlobeOfflineTilePackCatalog].
   ///
@@ -67,28 +70,43 @@ class GlobeOfflineTilePackLifecycle {
 
     var present = 0;
     var missing = 0;
+    var corrupt = 0;
     var bytes = 0;
     for (final tile in manifest.tiles) {
       final payload = await store.readTile(packId, tile);
       if (payload == null || payload.isEmpty) {
         missing++;
       } else {
+        final expected = manifest.integrityFor(tile);
+        if (expected != null) {
+          if (digest == null || digest!.algorithm != expected.algorithm) {
+            throw StateError('A matching digest implementation is required.');
+          }
+          if (digest!.digest(payload) != expected.digest) {
+            corrupt++;
+            continue;
+          }
+        }
         present++;
         bytes += payload.lengthInBytes;
       }
     }
 
-    final availability = missing == manifest.tileCount
-        ? GlobeOfflineTilePackAvailability.missing
-        : missing == 0
-            ? GlobeOfflineTilePackAvailability.complete
-            : GlobeOfflineTilePackAvailability.partial;
+    final unavailable = missing + corrupt;
+    final availability = present == 0 && corrupt > 0 && missing == 0
+        ? GlobeOfflineTilePackAvailability.corrupt
+        : unavailable == manifest.tileCount
+            ? GlobeOfflineTilePackAvailability.missing
+            : unavailable == 0
+                ? GlobeOfflineTilePackAvailability.complete
+                : GlobeOfflineTilePackAvailability.partial;
 
     return GlobeOfflineTilePackInspection(
       manifest: manifest,
       availability: availability,
       presentTiles: present,
       missingTiles: missing,
+      corruptTiles: corrupt,
       encodedBytes: bytes,
     );
   }
