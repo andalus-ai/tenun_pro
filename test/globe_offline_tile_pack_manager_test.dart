@@ -8,7 +8,7 @@ class _MemoryPackStore implements GlobeOfflineTilePackStore {
   final tiles = <String, Uint8List>{};
 
   String _key(String packId, GlobeTileCoordinate tile) =>
-      '$packId/${tile.cacheKey('source')}';
+      '$packId/${tile.zoom}/${tile.x}/${tile.y}';
 
   @override
   Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) async {
