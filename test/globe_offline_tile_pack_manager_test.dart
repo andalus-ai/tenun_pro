@@ -1,0 +1,384 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tenun_pro/tenun_pro_globe.dart';
+
+class _MemoryPackStore implements GlobeOfflineTilePackCatalog {
+  final manifests = <String, GlobeOfflineTilePackManifest>{};
+  final tiles = <String, Uint8List>{};
+
+  String _key(String packId, GlobeTileCoordinate tile) =>
+      '$packId/${tile.zoom}/${tile.x}/${tile.y}';
+
+  @override
+  Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) async {
+    manifests[manifest.packId] = manifest;
+  }
+
+  @override
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId) async =>
+      manifests[packId];
+
+  @override
+  Future<List<GlobeOfflineTilePackManifest>> listManifests() async =>
+      manifests.values.toList();
+
+  @override
+  Future<void> writeTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  ) async {
+    tiles[_key(packId, coordinate)] = Uint8List.fromList(bytes);
+  }
+
+  @override
+  Future<Uint8List?> readTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+  ) async {
+    final bytes = tiles[_key(packId, coordinate)];
+    return bytes == null ? null : Uint8List.fromList(bytes);
+  }
+
+  @override
+  Future<void> deletePack(String packId) async {
+    manifests.remove(packId);
+    tiles.removeWhere((key, _) => key.startsWith('$packId/'));
+  }
+}
+
+class _FakeTileSource implements GlobeRasterTileSource {
+  _FakeTileSource({
+    this.payloadSize = 3,
+    this.delay = Duration.zero,
+    this.failFirstAttempt = false,
+  });
+
+  final int payloadSize;
+  final Duration delay;
+  final bool failFirstAttempt;
+  final calls = <GlobeTileCoordinate, int>{};
+  int active = 0;
+  int maxActive = 0;
+
+  @override
+  GlobeTileSourceMetadata get metadata => const GlobeTileSourceMetadata(
+        id: 'source',
+        name: 'Source',
+        attribution: 'Attribution',
+        minZoom: 0,
+        maxZoom: 4,
+      );
+
+  @override
+  Future<Uint8List?> loadTile(GlobeTileRequest request) async {
+    calls.update(
+      request.coordinate,
+      (count) => count + 1,
+      ifAbsent: () => 1,
+    );
+    final attempt = calls[request.coordinate]!;
+    if (failFirstAttempt && attempt == 1) {
+      throw StateError('temporary failure');
+    }
+    active++;
+    if (active > maxActive) maxActive = active;
+    try {
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
+      return Uint8List(payloadSize);
+    } finally {
+      active--;
+    }
+  }
+}
+
+GlobeOfflineTilePackManifest _manifest(List<GlobeTileCoordinate> tiles) =>
+    GlobeOfflineTilePackManifest(
+      packId: 'pack',
+      sourceId: 'source',
+      sourceName: 'Source',
+      attribution: 'Attribution',
+      region: const GlobeTileRegion(
+        west: -10,
+        south: -10,
+        east: 10,
+        north: 10,
+      ),
+      minZoom: 1,
+      maxZoom: 1,
+      tiles: tiles,
+      createdAt: DateTime.utc(2026),
+    );
+
+void main() {
+  group('GlobeOfflineTilePackManager', () {
+    test('downloads with bounded concurrency and reports progress', () async {
+      final tiles = List.generate(
+        4,
+        (index) => GlobeTileCoordinate(zoom: 1, x: index % 2, y: index ~/ 2),
+      );
+      final source = _FakeTileSource(delay: const Duration(milliseconds: 5));
+      final store = _MemoryPackStore();
+      final progress = <GlobeOfflineTilePackProgress>[];
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+      );
+
+      final result = await manager.download(
+        manifest: _manifest(tiles),
+        maxConcurrentDownloads: 2,
+        onProgress: progress.add,
+      );
+
+      expect(result.status, GlobeOfflineTilePackDownloadStatus.completed);
+      expect(result.downloadedTiles, 4);
+      expect(result.reusedTiles, 0);
+      expect(result.bytesStored, 12);
+      expect(source.maxActive, 2);
+      expect(progress.last.completedTiles, 4);
+      expect(progress.last.fraction, 1);
+      expect(store.tiles.length, 4);
+    });
+
+    test('resumes by reusing already persisted tile payloads', () async {
+      final tiles = [
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+      ];
+      final source = _FakeTileSource();
+      final store = _MemoryPackStore();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+      );
+
+      final first = await manager.download(manifest: _manifest(tiles));
+      final second = await manager.download(manifest: _manifest(tiles));
+
+      expect(first.downloadedTiles, 2);
+      expect(second.downloadedTiles, 0);
+      expect(second.reusedTiles, 2);
+      expect(source.calls.values, everyElement(1));
+    });
+
+    test('retries failed requests and stores successful retry payloads', () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final source = _FakeTileSource(failFirstAttempt: true);
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: _MemoryPackStore(),
+      );
+
+      final result = await manager.download(
+        manifest: _manifest([tile]),
+        maxRetries: 1,
+      );
+
+      expect(result.isComplete, isTrue);
+      expect(result.downloadedTiles, 1);
+      expect(source.calls[tile], 2);
+    });
+
+    test('enforces actual byte quota and reports tiles not acquired', () async {
+      final tiles = [
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 1),
+      ];
+      final source = _FakeTileSource(payloadSize: 4);
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: _MemoryPackStore(),
+      );
+
+      final result = await manager.download(
+        manifest: _manifest(tiles),
+        maxConcurrentDownloads: 1,
+        maxBytes: 5,
+      );
+
+      expect(
+        result.status,
+        GlobeOfflineTilePackDownloadStatus.completedWithErrors,
+      );
+      expect(result.downloadedTiles, 1);
+      expect(result.bytesStored, 4);
+      expect(result.failedTiles, 2);
+    });
+
+    test('honors pre-cancelled operation without fetching tiles', () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final source = _FakeTileSource();
+      final cancellation = GlobeOfflineTilePackCancellation()..cancel();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: _MemoryPackStore(),
+      );
+
+      final result = await manager.download(
+        manifest: _manifest([tile]),
+        cancellation: cancellation,
+      );
+
+      expect(result.status, GlobeOfflineTilePackDownloadStatus.cancelled);
+      expect(result.downloadedTiles, 0);
+      expect(source.calls, isEmpty);
+    });
+
+    test('rejects source mismatch and invalid worker/retry limits', () async {
+      final source = _FakeTileSource();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: _MemoryPackStore(),
+      );
+      final manifest = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+      ]);
+
+      await expectLater(
+        manager.download(manifest: manifest, maxConcurrentDownloads: 0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        manager.download(manifest: manifest, maxRetries: -1),
+        throwsArgumentError,
+      );
+      await expectLater(
+        manager.download(
+          manifest: GlobeOfflineTilePackManifest(
+            packId: 'other',
+            sourceId: 'different-source',
+            sourceName: 'Other',
+            attribution: 'Attribution',
+            region: manifest.region,
+            minZoom: 1,
+            maxZoom: 1,
+            tiles: manifest.tiles,
+            createdAt: manifest.createdAt,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('GlobeOfflineTilePackLifecycle', () {
+    test('lists manifests in deterministic newest-first order', () async {
+      final store = _MemoryPackStore();
+      final older = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+      ]);
+      final newer = GlobeOfflineTilePackManifest(
+        packId: 'newer',
+        sourceId: older.sourceId,
+        sourceName: older.sourceName,
+        attribution: older.attribution,
+        region: older.region,
+        minZoom: older.minZoom,
+        maxZoom: older.maxZoom,
+        tiles: older.tiles,
+        createdAt: DateTime.utc(2026, 2),
+      );
+      await store.saveManifest(older);
+      await store.saveManifest(newer);
+
+      final packs =
+          await const GlobeOfflineTilePackLifecycle(store).listPacks();
+
+      expect(packs.map((pack) => pack.packId), ['newer', 'pack']);
+    });
+
+    test('inspects complete, partial, and missing tile payloads', () async {
+      final store = _MemoryPackStore();
+      final manifest = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+      ]);
+      await store.saveManifest(manifest);
+      final lifecycle = GlobeOfflineTilePackLifecycle(store);
+
+      final empty = await lifecycle.inspectPack('pack');
+      expect(empty!.availability, GlobeOfflineTilePackAvailability.missing);
+      expect(empty.missingTiles, 2);
+
+      await store.writeTile(
+        'pack',
+        manifest.tiles.first,
+        Uint8List.fromList([1, 2, 3]),
+      );
+      final partial = await lifecycle.inspectPack('pack');
+      expect(partial!.availability, GlobeOfflineTilePackAvailability.partial);
+      expect(partial.presentTiles, 1);
+      expect(partial.missingTiles, 1);
+      expect(partial.encodedBytes, 3);
+      expect(partial.fractionAvailable, 0.5);
+
+      await store.writeTile(
+        'pack',
+        manifest.tiles.last,
+        Uint8List.fromList([4, 5]),
+      );
+      final complete = await lifecycle.inspectPack('pack');
+      expect(
+        complete!.availability,
+        GlobeOfflineTilePackAvailability.complete,
+      );
+      expect(complete.presentTiles, 2);
+      expect(complete.encodedBytes, 5);
+      expect(await lifecycle.inspectPack('unknown'), isNull);
+    });
+
+    test('deletes manifest and tile payloads together', () async {
+      final store = _MemoryPackStore();
+      final manifest = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+      ]);
+      await store.saveManifest(manifest);
+      await store.writeTile(
+        'pack',
+        manifest.tiles.single,
+        Uint8List.fromList([1]),
+      );
+
+      await const GlobeOfflineTilePackLifecycle(store).deletePack('pack');
+
+      expect(store.manifests, isEmpty);
+      expect(store.tiles, isEmpty);
+    });
+
+    test('reports unsupported manifest listing for legacy stores', () async {
+      final store = _LegacyPackStore();
+      await expectLater(
+        const GlobeOfflineTilePackLifecycle(store).listPacks(),
+        throwsUnsupportedError,
+      );
+    });
+  });
+}
+
+class _LegacyPackStore implements GlobeOfflineTilePackStore {
+  @override
+  Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) async {}
+
+  @override
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId) async =>
+      null;
+
+  @override
+  Future<void> writeTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  ) async {}
+
+  @override
+  Future<Uint8List?> readTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+  ) async => null;
+
+  @override
+  Future<void> deletePack(String packId) async {}
+}

@@ -63,12 +63,81 @@ applications implement tile loading and own network policy and credentials.
 provider's TMS y convention, optionally reads/writes an application-provided
 `GlobeTileCache`, and coalesces concurrent requests for the same tile.
 
+`GlobeMemoryTileCache` is the built-in bounded LRU implementation for encoded
+tile bytes. It enforces both entry-count and byte budgets, returns defensive
+copies, and exposes explicit remove/clear operations. It is ephemeral and does
+not claim offline persistence; applications can implement `GlobeTileCache`
+with disk storage or an offline-pack index without changing the repository or
+renderer.
+
 `GlobeTileSelector` estimates a camera-aware visible tile set and selects a
 provider-supported zoom level from viewport size, camera zoom, and tile size.
 It uses bounded geographic sampling, orders tiles near the camera target first,
 and enforces a caller-supplied tile budget. It is a request-planning estimate,
 not exact mesh/frustum intersection; the renderer can still over-fetch a small
 number of tiles around the visible boundary.
+
+## Offline tile-pack planning and storage
+
+Offline packs are explicit application actions; planning does not trigger
+network requests or reserve storage. `GlobeOfflineTilePackPlanner` enumerates
+canonical XYZ tile coordinates for a WGS84 rectangular region and an inclusive
+zoom range. Set `west` greater than `east` for a region crossing the
+antimeridian. Enumeration is deterministic and guarded by `maxTiles`, so a
+large region/zoom combination fails rather than returning a silently truncated
+pack. Web Mercator polar clamping follows `GlobeTileMath`.
+
+A plan captures the source identity, attribution, optional license, XYZ/TMS
+scheme, region, zoom range, tile list, and optional estimated byte count. Its
+manifest intentionally excludes credentials and provider request URLs. Tile
+coordinates remain canonical XYZ in the manifest and store; source adapters
+convert y to TMS only when issuing provider requests.
+
+`GlobeOfflineTilePackStore` is the persistence boundary for manifests and
+encoded tile bytes. Implement it with the application's preferred filesystem,
+database, or platform storage. Keep tile writes durable before recording them
+as complete in any downloader progress state, and delete pack metadata and
+payloads together. The storage SPI is provider-neutral: it does not prescribe a filesystem,
+database, or platform persistence implementation, and it does not turn
+`GlobeMemoryTileCache` into persistent storage.
+
+## Offline tile-pack acquisition
+
+`GlobeOfflineTilePackManager` acquires an explicit manifest through an
+application-provided `GlobeTileRepository` and `GlobeOfflineTilePackStore`.
+It bounds concurrent requests, retries transient failures, emits progress,
+supports cooperative cancellation, and enforces optional estimated and actual
+byte quotas. Source identity, scheme, and supported zoom range are checked
+before acquisition.
+
+Acquisition is resumable without a separate progress database: the manager
+checks the store for each planned tile and reuses payloads already present.
+Each successful tile payload is written before it is counted as complete.
+After interruption or failures, call the manager again with the same manifest
+and store to fetch only missing tiles. The store implementation must make
+individual tile writes durable/atomic and coordinate pack deletion with active
+operations at the application level.
+
+The manager does not own or dispose the repository, source, or store. It does
+not implement HTTP, persistent storage, background execution, or platform
+notifications. Cancellation is cooperative; an in-flight source request may
+finish before its worker observes the cancellation signal.
+
+## Offline tile-pack lifecycle
+
+`GlobeOfflineTilePackLifecycle` lists, inspects, and deletes saved packs. A
+store can opt into manifest enumeration by implementing the separate
+`GlobeOfflineTilePackCatalog` capability; keeping this optional avoids forcing
+existing `GlobeOfflineTilePackStore` adapters to add a listing method.
+Inspection checks each manifest coordinate and reports missing/present tile
+counts and encoded bytes. It is a point-in-time presence check, not image
+validation or checksum verification, and costs one store read per tile.
+
+Deletion delegates to the store so the adapter can remove metadata and payloads
+according to its own transaction model. The caller must coordinate deletion
+with active downloads and readers for that pack. This API does not claim
+cross-manager or cross-process locking; adapters requiring that guarantee
+should enforce it at the persistence boundary.
 
 ## Decoded image ownership
 
@@ -133,9 +202,9 @@ subdivisions bounded for mobile devices. The current selector is a sampling
 estimate, so a future refinement can improve exact edge coverage and
 antimeridian handling without changing the source/cache contracts.
 
-The raster layer is a composable primitive rather than a modification to the
-existing vector-only `GlobeChartWidget` constructor. This keeps existing
-applications source-compatible and lets consumers opt into raster imagery.
+The raster layer is an opt-in composable primitive. The optional shared camera
+controller and `showOcean` switch preserve source compatibility for existing
+applications while allowing raster and vector rendering to follow one camera.
 
 ## Planned extensions
 
@@ -144,7 +213,7 @@ applications source-compatible and lets consumers opt into raster imagery.
 2. Add elevation providers, terrain relief, and vertical datum metadata.
 3. Add polygon hole rendering and spatial indexing.
 4. Add choropleth, heatmap, weather, satellite, and terrain layers.
-5. Add picking/hover callbacks, camera inertia, and a public camera controller.
+5. Add picking/hover callbacks and camera inertia.
 6. Add an optional high-detail GPU backend without changing public data models.
 
 ## Performance rules

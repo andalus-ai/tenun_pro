@@ -1,0 +1,102 @@
+import 'globe_offline_tile_pack.dart';
+
+/// Availability of the payloads described by a saved manifest.
+enum GlobeOfflineTilePackAvailability { missing, partial, complete }
+
+/// A point-in-time inventory of one offline tile pack.
+class GlobeOfflineTilePackInspection {
+  const GlobeOfflineTilePackInspection({
+    required this.manifest,
+    required this.availability,
+    required this.presentTiles,
+    required this.missingTiles,
+    required this.encodedBytes,
+  });
+
+  final GlobeOfflineTilePackManifest manifest;
+  final GlobeOfflineTilePackAvailability availability;
+  final int presentTiles;
+  final int missingTiles;
+  final int encodedBytes;
+
+  int get totalTiles => manifest.tileCount;
+  double get fractionAvailable =>
+      totalTiles == 0 ? 1 : presentTiles / totalTiles;
+}
+
+/// Application-facing listing, inspection, and deletion operations.
+///
+/// Inspection reads every manifest tile and is therefore O(tile count) in
+/// storage operations. It reports payload presence, not image decodability or
+/// cryptographic integrity. Stores that need stronger guarantees should
+/// validate checksums in their adapter.
+class GlobeOfflineTilePackLifecycle {
+  const GlobeOfflineTilePackLifecycle(this.store);
+
+  final GlobeOfflineTilePackStore store;
+
+  /// Lists manifests when the store implements [GlobeOfflineTilePackCatalog].
+  ///
+  /// Legacy stores implementing only [GlobeOfflineTilePackStore] can still
+  /// inspect or delete a pack by id, but cannot enumerate all packs.
+  Future<List<GlobeOfflineTilePackManifest>> listPacks() async {
+    final candidate = store;
+    if (candidate is! GlobeOfflineTilePackCatalog) {
+      throw UnsupportedError(
+        'This tile-pack store does not support manifest enumeration.',
+      );
+    }
+    final manifests = await candidate.listManifests();
+    final result = List<GlobeOfflineTilePackManifest>.of(manifests)
+      ..sort((a, b) {
+        final createdOrder = b.createdAt.compareTo(a.createdAt);
+        return createdOrder != 0
+            ? createdOrder
+            : a.packId.compareTo(b.packId);
+      });
+    return List.unmodifiable(result);
+  }
+
+  /// Returns null when [packId] has no saved manifest.
+  ///
+  /// The result is a snapshot; concurrent writes may change availability
+  /// immediately after this method returns.
+  Future<GlobeOfflineTilePackInspection?> inspectPack(String packId) async {
+    final manifest = await store.readManifest(packId);
+    if (manifest == null) return null;
+
+    var present = 0;
+    var missing = 0;
+    var bytes = 0;
+    for (final tile in manifest.tiles) {
+      final payload = await store.readTile(packId, tile);
+      if (payload == null || payload.isEmpty) {
+        missing++;
+      } else {
+        present++;
+        bytes += payload.lengthInBytes;
+      }
+    }
+
+    final availability = missing == manifest.tileCount
+        ? GlobeOfflineTilePackAvailability.missing
+        : missing == 0
+            ? GlobeOfflineTilePackAvailability.complete
+            : GlobeOfflineTilePackAvailability.partial;
+
+    return GlobeOfflineTilePackInspection(
+      manifest: manifest,
+      availability: availability,
+      presentTiles: present,
+      missingTiles: missing,
+      encodedBytes: bytes,
+    );
+  }
+
+  /// Deletes the manifest and tile payloads through the store adapter.
+  ///
+  /// The caller must coordinate deletion with downloads/reads using the same
+  /// pack id. This package deliberately does not claim cross-instance or
+  /// cross-process locking; persistent adapters may provide that guarantee.
+  Future<void> deletePack(String packId) => store.deletePack(packId);
+}
