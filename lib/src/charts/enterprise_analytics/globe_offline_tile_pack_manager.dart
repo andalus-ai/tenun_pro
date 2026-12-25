@@ -64,6 +64,7 @@ class GlobeOfflineTilePackDownloadResult {
     required this.corruptTiles,
     required this.bytesStored,
     required Map<GlobeTileCoordinate, Object> failures,
+    this.prunedTiles = 0,
     this.recoveredFromJournal = false,
   }) : failures = Map.unmodifiable(failures);
 
@@ -73,6 +74,7 @@ class GlobeOfflineTilePackDownloadResult {
   final int reusedTiles;
   final int corruptTiles;
   final int bytesStored;
+  final int prunedTiles;
   final Map<GlobeTileCoordinate, Object> failures;
 
   /// True when a matching non-terminal durable journal was reconciled.
@@ -224,6 +226,19 @@ class GlobeOfflineTilePackManager {
     }
 
     await store.saveManifest(manifest);
+
+    // A pack id may be reused for a revised plan. Remove payloads no longer
+    // referenced by the newly committed manifest when the adapter can
+    // enumerate its stored tile keys. Saving the manifest first makes a crash
+    // leave only harmless unreferenced bytes, never a manifest missing tiles.
+    var prunedTiles = 0;
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackTileReconciler) {
+      prunedTiles = await candidate.removeUnreferencedTiles(
+        manifest.packId,
+        manifest.tiles.toSet(),
+      );
+    }
 
     // The payload store remains authoritative. Seed the journal from the
     // verified inventory so a crash between a tile commit and its checkpoint
@@ -382,6 +397,7 @@ class GlobeOfflineTilePackManager {
       corruptTiles: corrupt,
       bytesStored: bytesStored,
       failures: failures,
+      prunedTiles: prunedTiles,
       recoveredFromJournal: recoveredFromJournal,
     );
   }
