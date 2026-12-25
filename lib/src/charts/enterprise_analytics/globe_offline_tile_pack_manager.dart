@@ -1,6 +1,16 @@
 import 'globe_offline_tile_pack.dart';
 import 'globe_tiles.dart';
 
+/// Raised when a durable journal checkpoint cannot be committed.
+class GlobeOfflineTilePackJournalWriteException implements Exception {
+  const GlobeOfflineTilePackJournalWriteException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Failed to persist offline tile-pack journal: $cause';
+}
+
 /// Cooperative cancellation signal for an offline tile-pack operation.
 class GlobeOfflineTilePackCancellation {
   bool _isCancelled = false;
@@ -221,15 +231,19 @@ class GlobeOfflineTilePackManager {
     Future<void> journalTail = Future<void>.value();
     Future<void> persistJournal(GlobeOfflineTilePackJournalStatus status) {
       if (journalStore == null) return Future<void>.value();
-      journalTail = journalTail.then((_) {
-        return journalStore.writeJournal(
-          GlobeOfflineTilePackJournal(
-            manifest: manifest,
-            status: status,
-            committedTiles: committedTiles,
-            updatedAt: DateTime.now().toUtc(),
-          ),
-        );
+      journalTail = journalTail.then((_) async {
+        try {
+          await journalStore.writeJournal(
+            GlobeOfflineTilePackJournal(
+              manifest: manifest,
+              status: status,
+              committedTiles: committedTiles,
+              updatedAt: DateTime.now().toUtc(),
+            ),
+          );
+        } catch (error) {
+          throw GlobeOfflineTilePackJournalWriteException(error);
+        }
       });
       return journalTail;
     }
@@ -316,6 +330,7 @@ class GlobeOfflineTilePackManager {
             emitProgress();
             break;
           } catch (error) {
+            if (error is GlobeOfflineTilePackJournalWriteException) rethrow;
             lastError = error;
             if (quotaReached || attempt == maxRetries) break;
           }
