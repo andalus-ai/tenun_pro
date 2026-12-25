@@ -26,6 +26,26 @@ class GlobeOfflineTilePackInspection {
       totalTiles == 0 ? 1 : presentTiles / totalTiles;
 }
 
+/// Outcome of a best-effort quota eviction pass.
+class GlobeOfflineTilePackEvictionResult {
+  const GlobeOfflineTilePackEvictionResult({
+    required this.maxBytes,
+    required this.bytesBefore,
+    required this.bytesAfter,
+    required this.evictedPackIds,
+    required this.protectedPackIds,
+  });
+
+  final int maxBytes;
+  final int bytesBefore;
+  final int bytesAfter;
+  final List<String> evictedPackIds;
+  final List<String> protectedPackIds;
+
+  bool get quotaMet => bytesAfter <= maxBytes;
+  int get bytesEvicted => bytesBefore - bytesAfter;
+}
+
 /// Application-facing listing, inspection, and deletion operations.
 ///
 /// Inspection reads every manifest tile and is therefore O(tile count) in
@@ -116,6 +136,124 @@ class GlobeOfflineTilePackLifecycle {
       missingTiles: missing,
       corruptTiles: corrupt,
       encodedBytes: bytes,
+    );
+  }
+
+  /// Updates whether a pack is protected from automatic quota eviction.
+  ///
+  /// Requires [GlobeOfflineTilePackRetentionStore]. Pinning is advisory metadata
+  /// for this lifecycle API; adapters should persist it with the pack index.
+  Future<void> setPinned(String packId, bool pinned) async {
+    final candidate = store;
+    if (candidate is! GlobeOfflineTilePackRetentionStore) {
+      throw UnsupportedError('This store does not support pack retention metadata.');
+    }
+    final current = await candidate.readRetention(packId);
+    await candidate.writeRetention(
+      packId,
+      GlobeOfflineTilePackRetention(
+        isPinned: pinned,
+        lastAccessedAt: current?.lastAccessedAt,
+      ),
+    );
+  }
+
+  /// Records application-level use for least-recently-used eviction.
+  Future<void> recordAccess(String packId, {DateTime? accessedAt}) async {
+    final candidate = store;
+    if (candidate is! GlobeOfflineTilePackRetentionStore) {
+      throw UnsupportedError('This store does not support pack retention metadata.');
+    }
+    final current = await candidate.readRetention(packId);
+    await candidate.writeRetention(
+      packId,
+      GlobeOfflineTilePackRetention(
+        isPinned: current?.isPinned ?? false,
+        lastAccessedAt: accessedAt ?? DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  /// Evicts least-recently-used packs until [maxBytes] is met or no safe
+  /// candidates remain. Requires catalog support to inventory pack sizes.
+  ///
+  /// Pinned, explicitly protected, and currently-used packs are never deleted.
+  /// Stores without retention metadata fall back to manifest creation time.
+  /// If a use registry is absent, the application must ensure that no active
+  /// reader holds tile leases before calling this method.
+  Future<GlobeOfflineTilePackEvictionResult> evictToQuota({
+    required int maxBytes,
+    Set<String> protectedPackIds = const {},
+  }) async {
+    if (maxBytes < 0) {
+      throw ArgumentError.value(maxBytes, 'maxBytes', 'Cannot be negative.');
+    }
+    final catalog = store;
+    if (catalog is! GlobeOfflineTilePackCatalog) {
+      throw UnsupportedError('Quota eviction requires pack catalog support.');
+    }
+
+    final manifests = await catalog.listManifests();
+    final inspections = <String, GlobeOfflineTilePackInspection>{};
+    final accessTimes = <String, DateTime>{};
+    final pinned = <String>{};
+    var totalBytes = 0;
+    for (final manifest in manifests) {
+      final inspection = await inspectPack(manifest.packId);
+      if (inspection == null) continue;
+      inspections[manifest.packId] = inspection;
+      totalBytes += inspection.encodedBytes;
+      final retentionStore = store;
+      final retention = retentionStore is GlobeOfflineTilePackRetentionStore
+          ? await retentionStore.readRetention(manifest.packId)
+          : null;
+      if (retention?.isPinned ?? false) pinned.add(manifest.packId);
+      accessTimes[manifest.packId] =
+          retention?.lastAccessedAt ?? manifest.createdAt;
+    }
+
+    final bytesBefore = totalBytes;
+    final candidates = inspections.keys
+        .where((id) => !pinned.contains(id) && !protectedPackIds.contains(id))
+        .toList()
+      ..sort((a, b) {
+        final order = accessTimes[a]!.compareTo(accessTimes[b]!);
+        return order != 0 ? order : a.compareTo(b);
+      });
+    final evicted = <String>[];
+    for (final packId in candidates) {
+      if (totalBytes <= maxBytes) break;
+      final coordinator = store;
+      Future<bool> deleteIfUnused() async {
+        final registry = store;
+        if (registry is GlobeOfflineTilePackUseRegistry &&
+            await registry.isPackInUse(packId)) {
+          return false;
+        }
+        final latest = await _inspectUnlocked(packId);
+        if (latest == null) return true;
+        await store.deletePack(packId);
+        totalBytes -= latest.encodedBytes;
+        return true;
+      }
+
+      final deleted = coordinator is GlobeOfflineTilePackOperationCoordinator
+          ? await coordinator.runExclusive(packId, deleteIfUnused)
+          : await deleteIfUnused();
+      if (deleted) evicted.add(packId);
+    }
+
+    final remainingProtected = <String>{
+      ...pinned,
+      ...protectedPackIds,
+      ...candidates.where((id) => !evicted.contains(id)),
+    };
+    return GlobeOfflineTilePackEvictionResult(
+      maxBytes: maxBytes,
+      bytesBefore: bytesBefore,
+      bytesAfter: totalBytes,
+      evictedPackIds: List.unmodifiable(evicted),
+      protectedPackIds: List.unmodifiable(remainingProtected),
     );
   }
 
