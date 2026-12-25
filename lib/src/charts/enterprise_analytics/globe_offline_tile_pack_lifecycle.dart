@@ -29,9 +29,8 @@ class GlobeOfflineTilePackInspection {
 /// Application-facing listing, inspection, and deletion operations.
 ///
 /// Inspection reads every manifest tile and is therefore O(tile count) in
-/// storage operations. It reports payload presence, not image decodability or
-/// cryptographic integrity. Stores that need stronger guarantees should
-/// validate checksums in their adapter.
+/// storage operations. It verifies checksums only when a matching digest
+/// implementation is supplied; it does not decode image payloads.
 class GlobeOfflineTilePackLifecycle {
   const GlobeOfflineTilePackLifecycle(this.store, {this.digest});
 
