@@ -10,7 +10,7 @@ class GlobeOfflineTilePackInspection {
     required this.availability,
     required this.presentTiles,
     required this.missingTiles,
-    required this.corruptTiles,
+    this.corruptTiles = 0,
     required this.encodedBytes,
   });
 
