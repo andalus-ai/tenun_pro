@@ -20,7 +20,7 @@ class GlobeOfflineTilePackProgress {
     required this.downloadedTiles,
     required this.reusedTiles,
     required this.failedTiles,
-    required this.corruptTiles,
+    this.corruptTiles = 0,
     required this.bytesStored,
   });
 
