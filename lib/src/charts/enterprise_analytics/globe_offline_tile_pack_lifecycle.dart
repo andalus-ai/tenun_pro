@@ -1,7 +1,7 @@
 import 'globe_offline_tile_pack.dart';
 
 /// Availability of the payloads described by a saved manifest.
-enum GlobeOfflineTilePackAvailability { missing, partial, complete }
+enum GlobeOfflineTilePackAvailability { missing, partial, complete, corrupt }
 
 /// A point-in-time inventory of one offline tile pack.
 class GlobeOfflineTilePackInspection {
@@ -10,6 +10,7 @@ class GlobeOfflineTilePackInspection {
     required this.availability,
     required this.presentTiles,
     required this.missingTiles,
+    this.corruptTiles = 0,
     required this.encodedBytes,
   });
 
@@ -17,6 +18,7 @@ class GlobeOfflineTilePackInspection {
   final GlobeOfflineTilePackAvailability availability;
   final int presentTiles;
   final int missingTiles;
+  final int corruptTiles;
   final int encodedBytes;
 
   int get totalTiles => manifest.tileCount;
@@ -27,13 +29,13 @@ class GlobeOfflineTilePackInspection {
 /// Application-facing listing, inspection, and deletion operations.
 ///
 /// Inspection reads every manifest tile and is therefore O(tile count) in
-/// storage operations. It reports payload presence, not image decodability or
-/// cryptographic integrity. Stores that need stronger guarantees should
-/// validate checksums in their adapter.
+/// storage operations. It verifies checksums only when a matching digest
+/// implementation is supplied; it does not decode image payloads.
 class GlobeOfflineTilePackLifecycle {
-  const GlobeOfflineTilePackLifecycle(this.store);
+  const GlobeOfflineTilePackLifecycle(this.store, {this.digest});
 
   final GlobeOfflineTilePackStore store;
+  final GlobeOfflineTilePackDigest? digest;
 
   /// Lists manifests when the store implements [GlobeOfflineTilePackCatalog].
   ///
@@ -59,44 +61,89 @@ class GlobeOfflineTilePackLifecycle {
 
   /// Returns null when [packId] has no saved manifest.
   ///
-  /// The result is a snapshot; concurrent writes may change availability
-  /// immediately after this method returns.
-  Future<GlobeOfflineTilePackInspection?> inspectPack(String packId) async {
+  /// The operation is serialized with acquisition/deletion only when the store
+  /// implements [GlobeOfflineTilePackOperationCoordinator]. The result remains
+  /// a point-in-time snapshot after the lock is released.
+  Future<GlobeOfflineTilePackInspection?> inspectPack(String packId) {
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
+      return candidate.runExclusive(packId, () => _inspectUnlocked(packId));
+    }
+    return _inspectUnlocked(packId);
+  }
+
+  Future<GlobeOfflineTilePackInspection?> _inspectUnlocked(String packId) async {
     final manifest = await store.readManifest(packId);
     if (manifest == null) return null;
 
     var present = 0;
     var missing = 0;
+    var corrupt = 0;
     var bytes = 0;
     for (final tile in manifest.tiles) {
       final payload = await store.readTile(packId, tile);
       if (payload == null || payload.isEmpty) {
         missing++;
       } else {
+        final expected = manifest.integrityFor(tile);
+        if (expected != null) {
+          if (digest == null || digest!.algorithm != expected.algorithm) {
+            throw StateError('A matching digest implementation is required.');
+          }
+          if (digest!.digest(payload) != expected.digest) {
+            corrupt++;
+            continue;
+          }
+        }
         present++;
         bytes += payload.lengthInBytes;
       }
     }
 
-    final availability = missing == manifest.tileCount
-        ? GlobeOfflineTilePackAvailability.missing
-        : missing == 0
-            ? GlobeOfflineTilePackAvailability.complete
-            : GlobeOfflineTilePackAvailability.partial;
+    final unavailable = missing + corrupt;
+    final availability = present == 0 && corrupt > 0 && missing == 0
+        ? GlobeOfflineTilePackAvailability.corrupt
+        : unavailable == manifest.tileCount
+            ? GlobeOfflineTilePackAvailability.missing
+            : unavailable == 0
+                ? GlobeOfflineTilePackAvailability.complete
+                : GlobeOfflineTilePackAvailability.partial;
 
     return GlobeOfflineTilePackInspection(
       manifest: manifest,
       availability: availability,
       presentTiles: present,
       missingTiles: missing,
+      corruptTiles: corrupt,
       encodedBytes: bytes,
     );
   }
 
+  /// Reads the durable acquisition checkpoint when supported by the store.
+  ///
+  /// A journal is advisory: callers should use [inspectPack] to verify actual
+  /// payload availability, and a subsequent manager run reconciles the journal
+  /// against stored bytes before resuming.
+  Future<GlobeOfflineTilePackJournal?> readJournal(String packId) {
+    final candidate = store;
+    if (candidate is! GlobeOfflineTilePackJournalStore) {
+      throw UnsupportedError(
+        'This tile-pack store does not support durable operation journals.',
+      );
+    }
+    return candidate.readJournal(packId);
+  }
+
   /// Deletes the manifest and tile payloads through the store adapter.
   ///
-  /// The caller must coordinate deletion with downloads/reads using the same
-  /// pack id. This package deliberately does not claim cross-instance or
-  /// cross-process locking; persistent adapters may provide that guarantee.
-  Future<void> deletePack(String packId) => store.deletePack(packId);
+  /// When the store implements [GlobeOfflineTilePackOperationCoordinator],
+  /// deletion shares its per-pack exclusive lock with acquisition and
+  /// inspection. Otherwise the application must coordinate these operations.
+  Future<void> deletePack(String packId) {
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
+      return candidate.runExclusive(packId, () => store.deletePack(packId));
+    }
+    return store.deletePack(packId);
+  }
 }
