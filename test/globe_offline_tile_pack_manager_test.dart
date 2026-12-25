@@ -398,6 +398,27 @@ void main() {
       expect(store.tiles, isEmpty);
     });
 
+
+    test('inspection distinguishes corrupt payloads with a verifier', () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final store = _MemoryPackStore();
+      final manifest = _manifest([tile], integrity: [
+        GlobeOfflineTilePackTileIntegrity(
+          tile: tile, algorithm: 'test-sum-v1', digest: '0:3',
+        ),
+      ]);
+      await store.saveManifest(manifest);
+      await store.writeTile('pack', tile, Uint8List.fromList([2, 2, 2]));
+
+      final inspection = await GlobeOfflineTilePackLifecycle(
+        store, digest: _TestDigest(),
+      ).inspectPack('pack');
+
+      expect(inspection!.availability, GlobeOfflineTilePackAvailability.corrupt);
+      expect(inspection.corruptTiles, 1);
+      expect(inspection.presentTiles, 0);
+    });
+
     test('reports unsupported manifest listing for legacy stores', () async {
       final store = _LegacyPackStore();
       await expectLater(
