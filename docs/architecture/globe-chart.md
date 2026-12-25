@@ -183,6 +183,16 @@ retain the earlier store-driven resume behavior. The lifecycle API can expose
 a journal for diagnostics, while callers should use pack inspection to verify
 actual availability.
 
+A store may also implement `GlobeOfflineTilePackTileReconciler` when it can
+enumerate stored tile keys. After the manager saves the current manifest, it
+asks this capability to remove payloads whose coordinates are no longer
+referenced by that manifest. This handles pack-id reuse with a changed tile
+plan and cleans up unreferenced payloads left by older interrupted operations.
+The result reports the number of pruned payloads. The manifest is committed
+before pruning, so interruption can leave harmless extra bytes but does not
+make the new manifest reference tiles that were deliberately removed. Stores
+that cannot enumerate tile keys can omit this optional capability.
+
 The journal SPI does not provide a concrete database, filesystem, encryption,
 or cross-process locking implementation. Durable adapters should combine it
 with `GlobeOfflineTilePackOperationCoordinator` where operations can run
