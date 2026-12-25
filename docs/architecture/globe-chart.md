@@ -186,7 +186,8 @@ actual availability.
 The journal SPI does not provide a concrete database, filesystem, encryption,
 or cross-process locking implementation. Durable adapters should combine it
 with `GlobeOfflineTilePackOperationCoordinator` where operations can run
-concurrently.
+concurrently. A store's `deletePack` implementation must remove its journal
+record together with the manifest and tile payloads.
 
 ## Offline tile-pack lifecycle
 
