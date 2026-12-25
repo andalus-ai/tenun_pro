@@ -217,6 +217,36 @@ implement that capability, the application must coordinate downloads,
 inspection, and deletion itself. Cross-instance/process safety is provided
 only when the adapter's coordinator actually spans those instances/processes.
 
+### Offline tile-pack storage quotas and eviction
+
+Applications can enforce a total offline-pack budget with
+`GlobeOfflineTilePackLifecycle.evictToQuota`. The operation inventories
+persisted payload bytes and removes least-recently-used packs until the budget
+is met or no safe candidates remain. It reports bytes before/after, evicted
+pack ids, and whether the requested quota was achievable.
+
+Stores opt into persistent pin/access metadata through
+`GlobeOfflineTilePackRetentionStore`. Pinned packs are never automatically
+evicted. Applications should call `recordAccess` when a pack is actually used;
+without an access timestamp, eviction falls back to the manifest creation time.
+Stores without this optional capability remain compatible but cannot persist
+pin state or accurate LRU ordering.
+
+Pass `protectedPackIds` for packs needed by the current workflow. A store may
+also implement `GlobeOfflineTilePackUseRegistry` so active map/rendering
+consumers can protect packs from eviction. The lifecycle checks that registry
+again while holding the per-pack operation coordinator lock before deletion.
+For reliable protection across processes, both capabilities must be backed by
+shared durable state. Without a use registry, the application is responsible
+for ensuring no active reader holds tile leases. If protected or pinned packs
+prevent the quota from being met, eviction stops safely and reports
+`quotaMet == false`; it never overrides those protections.
+
+Eviction is pack-granular and uses inspected encoded payload bytes, not
+manifest estimates. Inspection is O(total tile count) and quota enforcement is
+best-effort across packs rather than one global transaction. The application
+should serialize concurrent quota passes and pack creation at a higher level.
+
 ## Decoded image ownership
 
 `GlobeRasterImageCache` decodes repository bytes into Flutter images and
