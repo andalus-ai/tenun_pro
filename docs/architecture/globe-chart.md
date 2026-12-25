@@ -158,6 +158,37 @@ Manifests containing checksums require a matching digest implementation.
 Inspection can verify checksums when given the same implementation and reports
 corrupt tile counts; without a verifier, checksum inspection is not performed.
 
+### Durable operation journal and crash recovery
+
+Stores may additionally implement `GlobeOfflineTilePackJournalStore` to
+persist a `GlobeOfflineTilePackJournal` for each acquisition. The journal
+records the manifest, operation status, last committed-coordinate checkpoint,
+and update time. Adapters must durably replace journal records before
+acknowledging `writeJournal`.
+
+The manager writes an in-progress journal before downloading, checkpoints
+verified existing payloads and each newly committed tile, then records a
+terminal state (`completed`, `incomplete`, or `cancelled`). If the process
+stops unexpectedly, the last journal remains in progress. On the next run,
+the manager detects a matching non-terminal journal and reconciles it against
+the actual tile store: it reads every planned coordinate and verifies any
+declared digest before reusing bytes. This repairs the narrow crash window
+where a tile commit succeeded but its journal checkpoint did not.
+
+The tile store remains authoritative; journal coordinates are never trusted as
+proof that payloads exist. A changed plan starts a fresh journal. If a journal
+write fails, acquisition surfaces the persistence error rather than silently
+claiming a durable checkpoint. Stores without the optional journal capability
+retain the earlier store-driven resume behavior. The lifecycle API can expose
+a journal for diagnostics, while callers should use pack inspection to verify
+actual availability.
+
+The journal SPI does not provide a concrete database, filesystem, encryption,
+or cross-process locking implementation. Durable adapters should combine it
+with `GlobeOfflineTilePackOperationCoordinator` where operations can run
+concurrently. A store's `deletePack` implementation must remove its journal
+record together with the manifest and tile payloads.
+
 ## Offline tile-pack lifecycle
 
 `GlobeOfflineTilePackLifecycle` lists, inspects, and deletes saved packs. A

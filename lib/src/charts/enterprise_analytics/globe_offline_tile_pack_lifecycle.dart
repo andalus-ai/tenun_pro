@@ -119,6 +119,21 @@ class GlobeOfflineTilePackLifecycle {
     );
   }
 
+  /// Reads the durable acquisition checkpoint when supported by the store.
+  ///
+  /// A journal is advisory: callers should use [inspectPack] to verify actual
+  /// payload availability, and a subsequent manager run reconciles the journal
+  /// against stored bytes before resuming.
+  Future<GlobeOfflineTilePackJournal?> readJournal(String packId) {
+    final candidate = store;
+    if (candidate is! GlobeOfflineTilePackJournalStore) {
+      throw UnsupportedError(
+        'This tile-pack store does not support durable operation journals.',
+      );
+    }
+    return candidate.readJournal(packId);
+  }
+
   /// Deletes the manifest and tile payloads through the store adapter.
   ///
   /// When the store implements [GlobeOfflineTilePackOperationCoordinator],

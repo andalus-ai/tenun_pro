@@ -1,6 +1,16 @@
 import 'globe_offline_tile_pack.dart';
 import 'globe_tiles.dart';
 
+/// Raised when a durable journal checkpoint cannot be committed.
+class GlobeOfflineTilePackJournalWriteException implements Exception {
+  const GlobeOfflineTilePackJournalWriteException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Failed to persist offline tile-pack journal: $cause';
+}
+
 /// Cooperative cancellation signal for an offline tile-pack operation.
 class GlobeOfflineTilePackCancellation {
   bool _isCancelled = false;
@@ -54,6 +64,7 @@ class GlobeOfflineTilePackDownloadResult {
     required this.corruptTiles,
     required this.bytesStored,
     required Map<GlobeTileCoordinate, Object> failures,
+    this.recoveredFromJournal = false,
   }) : failures = Map.unmodifiable(failures);
 
   final GlobeOfflineTilePackDownloadStatus status;
@@ -63,6 +74,9 @@ class GlobeOfflineTilePackDownloadResult {
   final int corruptTiles;
   final int bytesStored;
   final Map<GlobeTileCoordinate, Object> failures;
+
+  /// True when a matching non-terminal durable journal was reconciled.
+  final bool recoveredFromJournal;
 
   int get failedTiles => failures.length;
   bool get isComplete => status == GlobeOfflineTilePackDownloadStatus.completed;
@@ -144,6 +158,14 @@ class GlobeOfflineTilePackManager {
       throw ArgumentError.value(maxBytes, 'maxBytes', 'Cannot be negative.');
     }
 
+    final journalStore = store is GlobeOfflineTilePackJournalStore
+        ? store as GlobeOfflineTilePackJournalStore
+        : null;
+    final previousJournal = await journalStore?.readJournal(manifest.packId);
+    final recoveredFromJournal = previousJournal != null &&
+        previousJournal.matches(manifest) &&
+        previousJournal.status != GlobeOfflineTilePackJournalStatus.completed;
+
     final source = repository.source.metadata;
     if (source.id != manifest.sourceId) {
       throw ArgumentError(
@@ -177,6 +199,7 @@ class GlobeOfflineTilePackManager {
     var reused = 0;
     var corrupt = 0;
     var bytesStored = 0;
+    final committedTiles = <GlobeTileCoordinate>{};
     for (final tile in manifest.tiles) {
       final existing = await store.readTile(manifest.packId, tile);
       if (existing == null) {
@@ -188,6 +211,7 @@ class GlobeOfflineTilePackManager {
           pending.add(tile);
         } else {
           reused++;
+          committedTiles.add(tile);
           bytesStored += existing.lengthInBytes;
         }
       }
@@ -200,6 +224,31 @@ class GlobeOfflineTilePackManager {
     }
 
     await store.saveManifest(manifest);
+
+    // The payload store remains authoritative. Seed the journal from the
+    // verified inventory so a crash between a tile commit and its checkpoint
+    // is repaired by the next reconciliation pass.
+    Future<void> journalTail = Future<void>.value();
+    Future<void> persistJournal(GlobeOfflineTilePackJournalStatus status) {
+      if (journalStore == null) return Future<void>.value();
+      journalTail = journalTail.then((_) async {
+        try {
+          await journalStore.writeJournal(
+            GlobeOfflineTilePackJournal(
+              manifest: manifest,
+              status: status,
+              committedTiles: committedTiles,
+              updatedAt: DateTime.now().toUtc(),
+            ),
+          );
+        } catch (error) {
+          throw GlobeOfflineTilePackJournalWriteException(error);
+        }
+      });
+      return journalTail;
+    }
+
+    await persistJournal(GlobeOfflineTilePackJournalStatus.inProgress);
     var downloaded = 0;
     var completed = reused;
     var nextIndex = 0;
@@ -273,12 +322,15 @@ class GlobeOfflineTilePackManager {
               bytesStored -= bytes.lengthInBytes;
               rethrow;
             }
+            committedTiles.add(tile);
+            await persistJournal(GlobeOfflineTilePackJournalStatus.inProgress);
             downloaded++;
             completed++;
             stored = true;
             emitProgress();
             break;
           } catch (error) {
+            if (error is GlobeOfflineTilePackJournalWriteException) rethrow;
             lastError = error;
             if (quotaReached || attempt == maxRetries) break;
           }
@@ -312,6 +364,16 @@ class GlobeOfflineTilePackManager {
             ? GlobeOfflineTilePackDownloadStatus.completedWithErrors
             : GlobeOfflineTilePackDownloadStatus.completed;
 
+    final journalStatus = switch (status) {
+      GlobeOfflineTilePackDownloadStatus.completed =>
+        GlobeOfflineTilePackJournalStatus.completed,
+      GlobeOfflineTilePackDownloadStatus.completedWithErrors =>
+        GlobeOfflineTilePackJournalStatus.incomplete,
+      GlobeOfflineTilePackDownloadStatus.cancelled =>
+        GlobeOfflineTilePackJournalStatus.cancelled,
+    };
+    await persistJournal(journalStatus);
+
     return GlobeOfflineTilePackDownloadResult(
       status: status,
       totalTiles: manifest.tileCount,
@@ -320,6 +382,7 @@ class GlobeOfflineTilePackManager {
       corruptTiles: corrupt,
       bytesStored: bytesStored,
       failures: failures,
+      recoveredFromJournal: recoveredFromJournal,
     );
   }
 }
