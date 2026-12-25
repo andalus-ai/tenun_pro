@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun_pro/tenun_pro_globe.dart';
 
-class _MemoryPackStore implements GlobeOfflineTilePackStore {
+class _MemoryPackStore implements GlobeOfflineTilePackCatalog {
   final manifests = <String, GlobeOfflineTilePackManifest>{};
   final tiles = <String, Uint8List>{};
 
@@ -18,6 +18,10 @@ class _MemoryPackStore implements GlobeOfflineTilePackStore {
   @override
   Future<GlobeOfflineTilePackManifest?> readManifest(String packId) async =>
       manifests[packId];
+
+  @override
+  Future<List<GlobeOfflineTilePackManifest>> listManifests() async =>
+      manifests.values.toList();
 
   @override
   Future<void> writeTile(
@@ -259,4 +263,113 @@ void main() {
       );
     });
   });
+
+  group('GlobeOfflineTilePackLifecycle', () {
+    test('lists manifests in deterministic newest-first order', () async {
+      final store = _MemoryPackStore();
+      final older = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+      ]);
+      final newer = GlobeOfflineTilePackManifest(
+        packId: 'newer',
+        sourceId: older.sourceId,
+        sourceName: older.sourceName,
+        attribution: older.attribution,
+        region: older.region,
+        minZoom: older.minZoom,
+        maxZoom: older.maxZoom,
+        tiles: older.tiles,
+        createdAt: DateTime.utc(2026, 2),
+      );
+      await store.saveManifest(older);
+      await store.saveManifest(newer);
+
+      final packs = await const GlobeOfflineTilePackLifecycle(store).listPacks();
+
+      expect(packs.map((pack) => pack.packId), ['newer', 'pack']);
+    });
+
+    test('inspects complete, partial, and missing tile payloads', () async {
+      final store = _MemoryPackStore();
+      final manifest = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+      ]);
+      await store.saveManifest(manifest);
+      final lifecycle = GlobeOfflineTilePackLifecycle(store);
+
+      final empty = await lifecycle.inspectPack('pack');
+      expect(empty!.availability, GlobeOfflineTilePackAvailability.missing);
+      expect(empty.missingTiles, 2);
+
+      await store.writeTile(
+        'pack',
+        manifest.tiles.first,
+        Uint8List.fromList([1, 2, 3]),
+      );
+      final partial = await lifecycle.inspectPack('pack');
+      expect(partial!.availability, GlobeOfflineTilePackAvailability.partial);
+      expect(partial.presentTiles, 1);
+      expect(partial.missingTiles, 1);
+      expect(partial.encodedBytes, 3);
+      expect(partial.fractionAvailable, 0.5);
+
+      await store.writeTile(
+        'pack',
+        manifest.tiles.last,
+        Uint8List.fromList([4, 5]),
+      );
+      final complete = await lifecycle.inspectPack('pack');
+      expect(complete!.availability, GlobeOfflineTilePackAvailability.complete);
+      expect(complete.presentTiles, 2);
+      expect(complete.encodedBytes, 5);
+      expect(await lifecycle.inspectPack('unknown'), isNull);
+    });
+
+    test('deletes manifest and tile payloads together', () async {
+      final store = _MemoryPackStore();
+      final manifest = _manifest([
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+      ]);
+      await store.saveManifest(manifest);
+      await store.writeTile('pack', manifest.tiles.single, Uint8List.fromList([1]));
+
+      await const GlobeOfflineTilePackLifecycle(store).deletePack('pack');
+
+      expect(store.manifests, isEmpty);
+      expect(store.tiles, isEmpty);
+    });
+
+    test('reports unsupported manifest listing for legacy stores', () async {
+      final store = _LegacyPackStore();
+      await expectLater(
+        const GlobeOfflineTilePackLifecycle(store).listPacks(),
+        throwsUnsupportedError,
+      );
+    });
+  });
+}
+
+class _LegacyPackStore implements GlobeOfflineTilePackStore {
+  @override
+  Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) async {}
+
+  @override
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId) async => null;
+
+  @override
+  Future<void> writeTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  ) async {}
+
+  @override
+  Future<Uint8List?> readTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+  ) async => null;
+
+  @override
+  Future<void> deletePack(String packId) async {}
 }
