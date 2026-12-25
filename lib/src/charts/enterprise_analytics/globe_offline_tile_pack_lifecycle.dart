@@ -148,14 +148,23 @@ class GlobeOfflineTilePackLifecycle {
     if (candidate is! GlobeOfflineTilePackRetentionStore) {
       throw UnsupportedError('This store does not support pack retention metadata.');
     }
-    final current = await candidate.readRetention(packId);
-    await candidate.writeRetention(
-      packId,
-      GlobeOfflineTilePackRetention(
-        isPinned: pinned,
-        lastAccessedAt: current?.lastAccessedAt,
-      ),
-    );
+    Future<void> update() async {
+      final current = await candidate.readRetention(packId);
+      await candidate.writeRetention(
+        packId,
+        GlobeOfflineTilePackRetention(
+          isPinned: pinned,
+          lastAccessedAt: current?.lastAccessedAt,
+        ),
+      );
+    }
+
+    final coordinator = store;
+    if (coordinator is GlobeOfflineTilePackOperationCoordinator) {
+      await coordinator.runExclusive(packId, update);
+    } else {
+      await update();
+    }
   }
 
   /// Records application-level use for least-recently-used eviction.
@@ -164,14 +173,23 @@ class GlobeOfflineTilePackLifecycle {
     if (candidate is! GlobeOfflineTilePackRetentionStore) {
       throw UnsupportedError('This store does not support pack retention metadata.');
     }
-    final current = await candidate.readRetention(packId);
-    await candidate.writeRetention(
-      packId,
-      GlobeOfflineTilePackRetention(
-        isPinned: current?.isPinned ?? false,
-        lastAccessedAt: accessedAt ?? DateTime.now().toUtc(),
-      ),
-    );
+    Future<void> update() async {
+      final current = await candidate.readRetention(packId);
+      await candidate.writeRetention(
+        packId,
+        GlobeOfflineTilePackRetention(
+          isPinned: current?.isPinned ?? false,
+          lastAccessedAt: accessedAt ?? DateTime.now().toUtc(),
+        ),
+      );
+    }
+
+    final coordinator = store;
+    if (coordinator is GlobeOfflineTilePackOperationCoordinator) {
+      await coordinator.runExclusive(packId, update);
+    } else {
+      await update();
+    }
   }
 
   /// Evicts least-recently-used packs until [maxBytes] is met or no safe
@@ -231,7 +249,10 @@ class GlobeOfflineTilePackLifecycle {
           return false;
         }
         final latest = await _inspectUnlocked(packId);
-        if (latest == null) return true;
+        if (latest == null) {
+          totalBytes -= inspections[packId]?.encodedBytes ?? 0;
+          return true;
+        }
         await store.deletePack(packId);
         totalBytes -= latest.encodedBytes;
         return true;
