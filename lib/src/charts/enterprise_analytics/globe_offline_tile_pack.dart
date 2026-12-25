@@ -213,7 +213,9 @@ class GlobeOfflineTilePackManifest {
     }
     final integrityTiles = <GlobeTileCoordinate>{};
     for (final item in this.integrity) {
-      if (!tileSet.contains(item.tile) || !integrityTiles.add(item.tile)) {
+      if (item.algorithm.trim().isEmpty || item.digest.trim().isEmpty ||
+          !tileSet.contains(item.tile) ||
+          !integrityTiles.add(item.tile)) {
         throw ArgumentError('Integrity entries must reference unique manifest tiles.');
       }
     }
@@ -251,7 +253,11 @@ class GlobeOfflineTilePackManifest {
 
 /// Expected encoded-payload digest for one canonical tile coordinate.
 class GlobeOfflineTilePackTileIntegrity {
-  const GlobeOfflineTilePackTileIntegrity({required this.tile, required this.algorithm, required this.digest});
+  const GlobeOfflineTilePackTileIntegrity({
+    required this.tile,
+    required this.algorithm,
+    required this.digest,
+  });
   final GlobeTileCoordinate tile;
   final String algorithm;
   final String digest;
