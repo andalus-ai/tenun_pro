@@ -98,7 +98,7 @@ class _MemoryPackStore
     Set<GlobeTileCoordinate> retainedTiles,
   ) async {
     final prefix = '$packId/';
-    final retainedKeys = retainedTiles.map(_key).toSet();
+    final retainedKeys = retainedTiles.map((tile) => _key(packId, tile)).toSet();
     final staleKeys = tiles.keys
         .where((key) => key.startsWith(prefix) && !retainedKeys.contains(key))
         .toList();
