@@ -85,7 +85,44 @@ class GlobeOfflineTilePackManager {
   final GlobeOfflineTilePackStore store;
   final GlobeOfflineTilePackDigest? digest;
 
+  /// Acquires [manifest], serializing against other operations when the
+  /// store implements [GlobeOfflineTilePackOperationCoordinator].
+  ///
+  /// Legacy stores remain supported; those adapters must coordinate deletion
+  /// and downloads themselves.
   Future<GlobeOfflineTilePackDownloadResult> download({
+    required GlobeOfflineTilePackManifest manifest,
+    int maxConcurrentDownloads = 4,
+    int maxRetries = 2,
+    int? maxBytes,
+    GlobeOfflineTilePackCancellation? cancellation,
+    void Function(GlobeOfflineTilePackProgress progress)? onProgress,
+  }) {
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
+      return candidate.runExclusive(
+        manifest.packId,
+        () => _downloadUnlocked(
+          manifest: manifest,
+          maxConcurrentDownloads: maxConcurrentDownloads,
+          maxRetries: maxRetries,
+          maxBytes: maxBytes,
+          cancellation: cancellation,
+          onProgress: onProgress,
+        ),
+      );
+    }
+    return _downloadUnlocked(
+      manifest: manifest,
+      maxConcurrentDownloads: maxConcurrentDownloads,
+      maxRetries: maxRetries,
+      maxBytes: maxBytes,
+      cancellation: cancellation,
+      onProgress: onProgress,
+    );
+  }
+
+  Future<GlobeOfflineTilePackDownloadResult> _downloadUnlocked({
     required GlobeOfflineTilePackManifest manifest,
     int maxConcurrentDownloads = 4,
     int maxRetries = 2,
@@ -222,7 +259,16 @@ class GlobeOfflineTilePackManager {
             // concurrent workers cannot reserve the same remaining capacity.
             bytesStored = nextBytes;
             try {
-              await store.writeTile(manifest.packId, tile, bytes);
+              final candidate = store;
+              if (candidate is GlobeOfflineTilePackAtomicWriter) {
+                await candidate.writeTileAtomically(
+                  manifest.packId,
+                  tile,
+                  bytes,
+                );
+              } else {
+                await store.writeTile(manifest.packId, tile, bytes);
+              }
             } catch (_) {
               bytesStored -= bytes.lengthInBytes;
               rethrow;
