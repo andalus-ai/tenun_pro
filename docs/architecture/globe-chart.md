@@ -123,6 +123,22 @@ not implement HTTP, persistent storage, background execution, or platform
 notifications. Cancellation is cooperative; an in-flight source request may
 finish before its worker observes the cancellation signal.
 
+## Offline tile-pack integrity and recovery
+
+Manifests may include per-tile digest metadata through
+`GlobeOfflineTilePackTileIntegrity`. The algorithm identifier and expected
+digest are persisted with the manifest; digest calculation is provided by an
+application through `GlobeOfflineTilePackDigest`. Tenun does not select a
+cryptographic algorithm or add a crypto dependency.
+
+The acquisition manager verifies existing payloads before reuse and verifies
+new downloads before writing them. A corrupt existing payload is treated as
+missing and fetched again. A newly fetched payload that fails verification is
+retried according to the configured retry policy and is never committed.
+Manifests containing checksums require a matching digest implementation.
+Inspection can verify checksums when given the same implementation and reports
+corrupt tile counts; without a verifier, checksum inspection is not performed.
+
 ## Offline tile-pack lifecycle
 
 `GlobeOfflineTilePackLifecycle` lists, inspects, and deletes saved packs. A
@@ -130,8 +146,9 @@ store can opt into manifest enumeration by implementing the separate
 `GlobeOfflineTilePackCatalog` capability; keeping this optional avoids forcing
 existing `GlobeOfflineTilePackStore` adapters to add a listing method.
 Inspection checks each manifest coordinate and reports missing/present tile
-counts and encoded bytes. It is a point-in-time presence check, not image
-validation or checksum verification, and costs one store read per tile.
+counts and encoded bytes. It is a point-in-time check and costs one store read
+per tile. When supplied with a digest verifier, it also verifies manifest
+checksums and reports corrupt payloads separately from missing data.
 
 Deletion delegates to the store so the adapter can remove metadata and payloads
 according to its own transaction model. The caller must coordinate deletion
