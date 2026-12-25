@@ -86,11 +86,13 @@ class _FakeTileSource implements GlobeRasterTileSource {
     this.payloadSize = 3,
     this.delay = Duration.zero,
     this.failFirstAttempt = false,
+    this.onLoadStarted,
   });
 
   final int payloadSize;
   final Duration delay;
   final bool failFirstAttempt;
+  final Completer<void>? onLoadStarted;
   final calls = <GlobeTileCoordinate, int>{};
   int active = 0;
   int maxActive = 0;
@@ -117,6 +119,9 @@ class _FakeTileSource implements GlobeRasterTileSource {
     }
     active++;
     if (active > maxActive) maxActive = active;
+    if (onLoadStarted != null && !onLoadStarted!.isCompleted) {
+      onLoadStarted!.complete();
+    }
     try {
       if (delay > Duration.zero) await Future<void>.delayed(delay);
       return Uint8List(payloadSize);
@@ -450,7 +455,11 @@ void main() {
 
     test('deletion waits for an active acquisition on the same store', () async {
       final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
-      final source = _FakeTileSource(delay: const Duration(milliseconds: 15));
+      final started = Completer<void>();
+      final source = _FakeTileSource(
+        delay: const Duration(milliseconds: 15),
+        onLoadStarted: started,
+      );
       final store = _MemoryPackStore();
       final manager = GlobeOfflineTilePackManager(
         repository: GlobeTileRepository(source: source),
@@ -458,7 +467,7 @@ void main() {
       );
       final download = manager.download(manifest: _manifest([tile]));
 
-      await Future<void>.delayed(const Duration(milliseconds: 1));
+      await started.future;
       await const GlobeOfflineTilePackLifecycle(store).deletePack('pack');
       await download;
 
