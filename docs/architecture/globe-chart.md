@@ -97,7 +97,7 @@ convert y to TMS only when issuing provider requests.
 encoded tile bytes. Implement it with the application's preferred filesystem,
 database, or platform storage. Keep tile writes durable before recording them
 as complete in any downloader progress state, and delete pack metadata and
-payloads together. The the storage SPI is provider-neutral: it does not prescribe a filesystem,
+payloads together. The storage SPI is provider-neutral: it does not prescribe a filesystem,
 database, or platform persistence implementation, and it does not turn
 `GlobeMemoryTileCache` into persistent storage.
 
