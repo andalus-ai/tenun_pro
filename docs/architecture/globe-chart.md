@@ -77,6 +77,30 @@ and enforces a caller-supplied tile budget. It is a request-planning estimate,
 not exact mesh/frustum intersection; the renderer can still over-fetch a small
 number of tiles around the visible boundary.
 
+## Offline tile-pack planning and storage
+
+Offline packs are explicit application actions; planning does not trigger
+network requests or reserve storage. `GlobeOfflineTilePackPlanner` enumerates
+canonical XYZ tile coordinates for a WGS84 rectangular region and an inclusive
+zoom range. Set `west` greater than `east` for a region crossing the
+antimeridian. Enumeration is deterministic and guarded by `maxTiles`, so a
+large region/zoom combination fails rather than returning a silently truncated
+pack. Web Mercator polar clamping follows `GlobeTileMath`.
+
+A plan captures the source identity, attribution, optional license, XYZ/TMS
+scheme, region, zoom range, tile list, and optional estimated byte count. Its
+manifest intentionally excludes credentials and provider request URLs. Tile
+coordinates remain canonical XYZ in the manifest and store; source adapters
+convert y to TMS only when issuing provider requests.
+
+`GlobeOfflineTilePackStore` is the persistence boundary for manifests and
+encoded tile bytes. Implement it with the application's preferred filesystem,
+database, or platform storage. Keep tile writes durable before recording them
+as complete in any downloader progress state, and delete pack metadata and
+payloads together. The current milestone provides planning, metadata, and the
+storage SPI only: it does not download tiles, implement resumability, enforce
+device storage quotas, or turn `GlobeMemoryTileCache` into persistent storage.
+
 ## Decoded image ownership
 
 `GlobeRasterImageCache` decodes repository bytes into Flutter images and

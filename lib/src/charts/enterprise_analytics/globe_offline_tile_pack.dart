@@ -1,0 +1,255 @@
+import 'dart:typed_data';
+
+import 'globe_tiles.dart';
+
+/// A rectangular WGS84 region to make available as an offline tile pack.
+///
+/// Longitudes are in [-180, 180]. Set [west] greater than [east] to describe
+/// a region crossing the antimeridian (for example, 170 to -170).
+class GlobeTileRegion {
+  const GlobeTileRegion({
+    required this.west,
+    required this.south,
+    required this.east,
+    required this.north,
+  });
+
+  final double west;
+  final double south;
+  final double east;
+  final double north;
+
+  void validate() {
+    if (!west.isFinite ||
+        !east.isFinite ||
+        !south.isFinite ||
+        !north.isFinite ||
+        west < -180 ||
+        west > 180 ||
+        east < -180 ||
+        east > 180 ||
+        south < -90 ||
+        north > 90 ||
+        south > north) {
+      throw ArgumentError('Region must contain finite WGS84 bounds.');
+    }
+  }
+}
+
+/// A deterministic, bounded list of canonical XYZ tiles for a region.
+class GlobeOfflineTilePackPlan {
+  GlobeOfflineTilePackPlan({
+    required this.source,
+    required this.region,
+    required this.minZoom,
+    required this.maxZoom,
+    required Iterable<GlobeTileCoordinate> tiles,
+    this.estimatedBytes,
+  }) : tiles = List.unmodifiable(tiles);
+
+  final GlobeTileSourceMetadata source;
+  final GlobeTileRegion region;
+  final int minZoom;
+  final int maxZoom;
+  final List<GlobeTileCoordinate> tiles;
+
+  /// Null when the caller did not provide a per-tile size estimate.
+  final int? estimatedBytes;
+
+  int get tileCount => tiles.length;
+
+  GlobeOfflineTilePackManifest createManifest({
+    required String packId,
+    required DateTime createdAt,
+  }) {
+    return GlobeOfflineTilePackManifest(
+      packId: packId,
+      sourceId: source.id,
+      sourceName: source.name,
+      attribution: source.attribution,
+      license: source.license,
+      scheme: source.scheme,
+      region: region,
+      minZoom: minZoom,
+      maxZoom: maxZoom,
+      tiles: tiles,
+      estimatedBytes: estimatedBytes,
+      createdAt: createdAt,
+    );
+  }
+}
+
+/// Builds explicit offline-pack plans without performing network or storage IO.
+abstract final class GlobeOfflineTilePackPlanner {
+  /// Enumerates tiles intersecting [region] at every zoom in [minZoom]..[maxZoom].
+  ///
+  /// [maxTiles] is a hard safety limit. Planning throws before returning a
+  /// partial plan when the region would exceed that limit. The plan stores
+  /// canonical XYZ coordinates even when the provider uses TMS addressing.
+  static GlobeOfflineTilePackPlan plan({
+    required GlobeTileSourceMetadata source,
+    required GlobeTileRegion region,
+    required int minZoom,
+    required int maxZoom,
+    int maxTiles = 10000,
+    int? estimatedBytesPerTile,
+  }) {
+    source.validate();
+    region.validate();
+    if (minZoom < source.minZoom ||
+        maxZoom > source.maxZoom ||
+        minZoom > maxZoom) {
+      throw ArgumentError(
+        'Pack zoom range must be inside source range '
+        '${source.minZoom}..${source.maxZoom}.',
+      );
+    }
+    if (maxTiles <= 0) {
+      throw ArgumentError.value(maxTiles, 'maxTiles', 'Must be positive.');
+    }
+    if (estimatedBytesPerTile != null && estimatedBytesPerTile < 0) {
+      throw ArgumentError.value(
+        estimatedBytesPerTile,
+        'estimatedBytesPerTile',
+        'Cannot be negative.',
+      );
+    }
+
+    final tiles = <GlobeTileCoordinate>[];
+    final seen = <GlobeTileCoordinate>{};
+    for (var zoom = minZoom; zoom <= maxZoom; zoom++) {
+      final northWest = GlobeTileMath.fromGeographic(
+        latitude: region.north,
+        longitude: region.west,
+        zoom: zoom,
+      );
+      final southEast = GlobeTileMath.fromGeographic(
+        latitude: region.south,
+        longitude: region.east,
+        zoom: zoom,
+      );
+      final size = GlobeTileMath.matrixSizeAtZoom(zoom);
+      final yStart = northWest.y;
+      final yEnd = southEast.y;
+      final xRanges = region.west <= region.east
+          ? <(int, int)>[(northWest.x, southEast.x)]
+          : <(int, int)>[(northWest.x, size - 1), (0, southEast.x)];
+
+      for (var y = yStart; y <= yEnd; y++) {
+        for (final range in xRanges) {
+          for (var x = range.$1; x <= range.$2; x++) {
+            final tile = GlobeTileCoordinate(zoom: zoom, x: x, y: y);
+            if (!seen.add(tile)) continue;
+            if (tiles.length == maxTiles) {
+              throw StateError(
+                'Offline tile plan exceeds maxTiles ($maxTiles). '
+                'Narrow the region or zoom range.',
+              );
+            }
+            tiles.add(tile);
+          }
+        }
+      }
+    }
+
+    tiles.sort((a, b) {
+      final zoomOrder = a.zoom.compareTo(b.zoom);
+      if (zoomOrder != 0) return zoomOrder;
+      final yOrder = a.y.compareTo(b.y);
+      return yOrder != 0 ? yOrder : a.x.compareTo(b.x);
+    });
+    final estimatedBytes = estimatedBytesPerTile == null
+        ? null
+        : tiles.length * estimatedBytesPerTile;
+    return GlobeOfflineTilePackPlan(
+      source: source,
+      region: region,
+      minZoom: minZoom,
+      maxZoom: maxZoom,
+      tiles: tiles,
+      estimatedBytes: estimatedBytes,
+    );
+  }
+}
+
+/// Serializable metadata contract for an offline tile pack.
+///
+/// Implementations of [GlobeOfflineTilePackStore] decide how this manifest and
+/// its tile bytes are persisted. Credentials and provider request URLs are
+/// deliberately excluded.
+class GlobeOfflineTilePackManifest {
+  GlobeOfflineTilePackManifest({
+    required this.packId,
+    required this.sourceId,
+    required this.sourceName,
+    required this.attribution,
+    required this.region,
+    required this.minZoom,
+    required this.maxZoom,
+    required Iterable<GlobeTileCoordinate> tiles,
+    required this.createdAt,
+    this.license,
+    this.scheme = GlobeTileScheme.xyz,
+    this.estimatedBytes,
+  }) : tiles = List.unmodifiable(tiles) {
+    if (packId.trim().isEmpty ||
+        sourceId.trim().isEmpty ||
+        sourceName.trim().isEmpty ||
+        attribution.trim().isEmpty) {
+      throw ArgumentError('Pack and source identity/attribution are required.');
+    }
+    region.validate();
+    if (minZoom < 0 || maxZoom < minZoom || maxZoom > 30) {
+      throw ArgumentError('Manifest zoom range must be within 0..30.');
+    }
+    if (estimatedBytes != null && estimatedBytes! < 0) {
+      throw ArgumentError.value(estimatedBytes, 'estimatedBytes');
+    }
+    for (final tile in this.tiles) {
+      if (tile.zoom < minZoom || tile.zoom > maxZoom) {
+        throw ArgumentError('Manifest tile is outside its zoom range.');
+      }
+      GlobeTileMath.bounds(tile);
+    }
+  }
+
+  final String packId;
+  final String sourceId;
+  final String sourceName;
+  final String attribution;
+  final String? license;
+  final GlobeTileScheme scheme;
+  final GlobeTileRegion region;
+  final int minZoom;
+  final int maxZoom;
+  final List<GlobeTileCoordinate> tiles;
+  final int? estimatedBytes;
+  final DateTime createdAt;
+
+  int get tileCount => tiles.length;
+}
+
+/// Persistence SPI for offline packs.
+///
+/// Store tile payloads under canonical XYZ coordinates. A provider adapter
+/// converts y to TMS only when making requests. Implementations should commit
+/// tile bytes before marking a tile complete in their manifest, and should
+/// make pack deletion remove both metadata and tile payloads.
+abstract interface class GlobeOfflineTilePackStore {
+  Future<void> saveManifest(GlobeOfflineTilePackManifest manifest);
+
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId);
+
+  Future<void> writeTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  );
+
+  Future<Uint8List?> readTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+  );
+
+  Future<void> deletePack(String packId);
+}
