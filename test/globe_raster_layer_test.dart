@@ -17,11 +17,51 @@ class _WidgetTileSource implements GlobeRasterTileSource {
 
   @override
   Future<Uint8List?> loadTile(GlobeTileRequest request) async =>
-      Uint8List.fromList([
-        request.coordinate.zoom,
-        request.coordinate.x,
-        request.coordinate.y,
-      ]);
+      Uint8List.fromList([request.coordinate.zoom, request.coordinate.x, request.coordinate.y]);
+
+  testWidgets('shared camera keeps raster and interactive globe synchronized', (tester) async {
+    final cache = GlobeRasterImageCache(
+      repository: GlobeTileRepository(source: _WidgetTileSource()),
+      decoder: _WidgetTileDecoder(),
+    );
+    final controller = GlobeCameraController(
+      const GlobeCamera(latitude: 0, longitude: 0),
+    );
+
+    await tester.binding.setSurfaceSize(const Size(400, 400));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GlobeRasterTileLayer(
+            cameraController: controller,
+            cache: cache,
+            maxTiles: 4,
+            child: GlobeChartWidget(
+              cameraController: controller,
+              config: GlobeChartConfig(
+                showBackground: false,
+                showOcean: false,
+                allowRotation: true,
+                layers: const [GlobeGraticuleLayer()],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.drag(find.byType(GlobeChartWidget), const Offset(50, 0));
+    await tester.pump();
+
+    expect(controller.camera.longitude, isNot(0));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    cache.dispose();
+    controller.dispose();
+    await tester.binding.setSurfaceSize(null);
+  });
+
 }
 
 class _WidgetTileDecoder implements GlobeRasterImageDecoder {
