@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun/charts/line/simple_line_chart.dart';
 import 'package:tenun_pro/tenun_pro_advanced_cartesian.dart';

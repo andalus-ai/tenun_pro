@@ -1,6 +1,6 @@
 name: tenun_pro
 description: "Commercial Tenun add-ons for financial and enterprise Flutter charts."
-version: 0.1.2+2
+version: 0.1.3+3
 homepage: https://github.com/andalus-ai/tenun_pro
 repository: https://github.com/andalus-ai/tenun_pro
 issue_tracker: https://github.com/andalus-ai/tenun_pro/issues
@@ -12,6 +12,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   tenun: ^0.1.3
   tenun_core: ^0.1.3
   vector_math: ">=2.1.0 <3.0.0"
