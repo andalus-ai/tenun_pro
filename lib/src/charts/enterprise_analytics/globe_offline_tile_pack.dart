@@ -128,7 +128,7 @@ abstract final class GlobeOfflineTilePackPlanner {
         longitude: region.east,
         zoom: zoom,
       );
-      final size = GlobeTileMath.matrixSizeAtZoom(zoom);
+      final size = GlobeTileMath.matrixSizeAtZoom;
       final yStart = northWest.y;
       final yEnd = southEast.y;
       final xRanges = region.west <= region.east
@@ -213,10 +213,13 @@ class GlobeOfflineTilePackManifest {
     }
     final integrityTiles = <GlobeTileCoordinate>{};
     for (final item in this.integrity) {
-      if (item.algorithm.trim().isEmpty || item.digest.trim().isEmpty ||
+      if (item.algorithm.trim().isEmpty ||
+          item.digest.trim().isEmpty ||
           !tileSet.contains(item.tile) ||
           !integrityTiles.add(item.tile)) {
-        throw ArgumentError('Integrity entries must reference unique manifest tiles.');
+        throw ArgumentError(
+          'Integrity entries must reference unique manifest tiles.',
+        );
       }
     }
     for (final tile in this.tiles) {
@@ -286,10 +289,7 @@ abstract interface class GlobeOfflineTilePackStore {
     Uint8List bytes,
   );
 
-  Future<Uint8List?> readTile(
-    String packId,
-    GlobeTileCoordinate coordinate,
-  );
+  Future<Uint8List?> readTile(String packId, GlobeTileCoordinate coordinate);
 
   Future<void> deletePack(String packId);
 }
@@ -326,10 +326,7 @@ abstract interface class GlobeOfflineTilePackAtomicWriter
 /// only coordinates callers sharing that adapter instance.
 abstract interface class GlobeOfflineTilePackOperationCoordinator
     implements GlobeOfflineTilePackStore {
-  Future<T> runExclusive<T>(
-    String packId,
-    Future<T> Function() operation,
-  );
+  Future<T> runExclusive<T>(String packId, Future<T> Function() operation);
 }
 
 /// Durable state of an offline-pack acquisition operation.
@@ -421,7 +418,6 @@ abstract interface class GlobeOfflineTilePackTileReconciler
     Set<GlobeTileCoordinate> retainedTiles,
   );
 }
-
 
 /// Optional retention metadata for offline-pack quota management.
 class GlobeOfflineTilePackRetention {

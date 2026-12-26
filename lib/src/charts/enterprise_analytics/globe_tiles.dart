@@ -113,7 +113,7 @@ abstract final class GlobeTileMath {
 
   static double _latitudeAtTileY(int y, int size) {
     final n = math.pi * (1 - 2 * y / size);
-    return math.atan(math.sinh(n)) * 180 / math.pi;
+    return math.atan(math.sin(n)) * 180 / math.pi;
   }
 
   static void _validateZoom(int zoom) {
