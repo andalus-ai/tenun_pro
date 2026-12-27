@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' as vmath;
 
 import 'package:tenun_core/core/chart_api_options.dart';
@@ -409,16 +409,15 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
     );
     _pulseController.value = 1.0;
 
-    _autoRotateController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 22),
-    )..addListener(() {
-      if (_autoRotate && _is3D) {
-        setState(() {
-          _rotationY = (_rotationY + 0.008) % (2 * math.pi);
-        });
-      }
-    });
+    _autoRotateController =
+        AnimationController(vsync: this, duration: const Duration(seconds: 22))
+          ..addListener(() {
+            if (_autoRotate && _is3D) {
+              setState(() {
+                _rotationY = (_rotationY + 0.008) % (2 * math.pi);
+              });
+            }
+          });
 
     if (_autoRotate) {
       _autoRotateController.repeat();
@@ -533,7 +532,8 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
               _spatialPositions[gNodes[i].id] = vmath.Vector3(
                 gCenter.x + math.cos(subAngle) * subRadius,
                 gCenter.y + math.sin(subAngle) * subRadius,
-                gCenter.z + (_is3D ? math.cos(subAngle) * (subRadius * 0.5) : 0),
+                gCenter.z +
+                    (_is3D ? math.cos(subAngle) * (subRadius * 0.5) : 0),
               );
             }
           }
@@ -745,7 +745,9 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
             );
 
         return ChartApiSurface(
-          semanticLabel: widget.semanticLabel ?? _buildDefaultSemanticLabel(visibleNodes, visibleLinks),
+          semanticLabel:
+              widget.semanticLabel ??
+              _buildDefaultSemanticLabel(visibleNodes, visibleLinks),
           accessibility: ChartAccessibilityOptions(
             semanticLabel: widget.semanticLabel,
             excludeFromSemantics: widget.excludeFromSemantics,
@@ -763,15 +765,14 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
                       ScaleGestureRecognizer:
                           GestureRecognizerFactoryWithHandlers<
                             ScaleGestureRecognizer
-                          >(
-                            () => ScaleGestureRecognizer(),
-                            (ScaleGestureRecognizer instance) {
-                              instance
-                                ..onStart = _handlePinchStart
-                                ..onUpdate = _handlePinchUpdate
-                                ..onEnd = _handlePinchEnd;
-                            },
-                          ),
+                          >(() => ScaleGestureRecognizer(), (
+                            ScaleGestureRecognizer instance,
+                          ) {
+                            instance
+                              ..onStart = _handlePinchStart
+                              ..onUpdate = _handlePinchUpdate
+                              ..onEnd = _handlePinchEnd;
+                          }),
                     },
                     child: Listener(
                       onPointerDown: (e) =>
@@ -783,21 +784,29 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
                       onPointerSignal: (e) {
                         if (e is PointerScrollEvent) {
                           setState(() {
-                            final zoomFactor = e.scrollDelta.dy > 0 ? 0.92 : 1.08;
+                            final zoomFactor = e.scrollDelta.dy > 0
+                                ? 0.92
+                                : 1.08;
                             _scale = (_scale * zoomFactor).clamp(0.25, 4.0);
                           });
                         }
                       },
                       child: MouseRegion(
-                        onHover: (e) =>
-                            _handleHover(e.localPosition, projectedNodes, projectedLinks),
+                        onHover: (e) => _handleHover(
+                          e.localPosition,
+                          projectedNodes,
+                          projectedLinks,
+                        ),
                         onExit: (_) => setState(() {
                           _hoveredNode = null;
                         }),
                         child: GestureDetector(
                           behavior: HitTestBehavior.translucent,
-                          onTapUp: (details) =>
-                              _handleTap(details.localPosition, projectedNodes, projectedLinks),
+                          onTapUp: (details) => _handleTap(
+                            details.localPosition,
+                            projectedNodes,
+                            projectedLinks,
+                          ),
                           child: AnimatedBuilder(
                             animation: Listenable.merge([
                               _introAnimation,
@@ -859,7 +868,8 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
                   ),
 
                 // Tooltip
-                if (widget.showTooltip && (_selection != null || _hoveredNode != null))
+                if (widget.showTooltip &&
+                    (_selection != null || _hoveredNode != null))
                   _buildFloatingTooltip(context, size, formatter),
               ],
             ),
@@ -887,7 +897,8 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
     if (!_isPinching) return;
     if (details.pointerCount >= 2 && details.scale != 1.0) {
       final newScale = (_startPinchScale * details.scale).clamp(0.25, 4.0);
-      final focalGraph = (_startPinchFocal - _startPinchOffset) / _startPinchScale;
+      final focalGraph =
+          (_startPinchFocal - _startPinchOffset) / _startPinchScale;
       setState(() {
         _scale = newScale;
         _panOffset = details.focalPoint - focalGraph * _scale;
@@ -932,7 +943,8 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
 
     if (_draggedNodeId != null && _dragStartPointer != null) {
       final delta = localPosition - _dragStartPointer!;
-      final currentPos = _spatialPositions[_draggedNodeId!] ?? vmath.Vector3.zero();
+      final currentPos =
+          _spatialPositions[_draggedNodeId!] ?? vmath.Vector3.zero();
 
       // Project screen delta into graph coordinates
       final graphDeltaX = delta.dx / (_scale * 1.2);
@@ -953,7 +965,10 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
       if (_is3D) {
         setState(() {
           _rotationY = (_rotationY + delta.dx * 0.012) % (2 * math.pi);
-          _rotationX = (_rotationX + delta.dy * 0.012).clamp(-math.pi / 2.2, math.pi / 2.2);
+          _rotationX = (_rotationX + delta.dy * 0.012).clamp(
+            -math.pi / 2.2,
+            math.pi / 2.2,
+          );
         });
       } else {
         setState(() {
@@ -1140,7 +1155,9 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
           ),
           _toolbarDivider(colorScheme),
           _buildToolbarIconButton(
-            icon: _collapsedNodeIds.isEmpty ? Icons.unfold_less : Icons.unfold_more,
+            icon: _collapsedNodeIds.isEmpty
+                ? Icons.unfold_less
+                : Icons.unfold_more,
             tooltip: _collapsedNodeIds.isEmpty ? 'Collapse All' : 'Expand All',
             active: _collapsedNodeIds.isNotEmpty,
             colorScheme: colorScheme,
@@ -1198,7 +1215,11 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.pan_tool_alt, size: 14, color: colorScheme.onPrimaryContainer),
+          Icon(
+            Icons.pan_tool_alt,
+            size: 14,
+            color: colorScheme.onPrimaryContainer,
+          ),
           const SizedBox(width: 6),
           Text(
             'Repositioning node...',
@@ -1218,7 +1239,8 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
     Size canvasSize,
     AdvancedNetworkValueFormatter formatter,
   ) {
-    final selection = _selection ??
+    final selection =
+        _selection ??
         (_hoveredNode != null
             ? AdvancedNetworkSelection.node(
                 node: _hoveredNode,
@@ -1230,8 +1252,12 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
     if (selection == null) return const SizedBox.shrink();
 
     final formatted = formatter(selection.value);
-    final child = widget.tooltipBuilder?.call(context, selection, formatted) ??
-        _DefaultAdvancedTooltip(selection: selection, formattedValue: formatted);
+    final child =
+        widget.tooltipBuilder?.call(context, selection, formatted) ??
+        _DefaultAdvancedTooltip(
+          selection: selection,
+          formattedValue: formatted,
+        );
 
     const tooltipWidth = 196.0;
     const tooltipHeight = 112.0;
@@ -1240,7 +1266,9 @@ class _AdvancedNetworkGraphChartState extends State<AdvancedNetworkGraphChart>
     final maxTop = math.max(8.0, canvasSize.height - tooltipHeight - 8);
 
     final left = (_pointerPosition.dx + 14).clamp(8.0, maxLeft).toDouble();
-    final top = (_pointerPosition.dy - tooltipHeight - 8).clamp(8.0, maxTop).toDouble();
+    final top = (_pointerPosition.dy - tooltipHeight - 8)
+        .clamp(8.0, maxTop)
+        .toDouble();
 
     return Positioned(
       left: left,
@@ -1360,10 +1388,12 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
     for (final entry in byGroup.entries) {
       if (entry.value.length < 2) continue;
 
-      final center = entry.value.fold<Offset>(
-        Offset.zero,
-        (sum, n) => sum + n.screenOffset,
-      ) / entry.value.length.toDouble();
+      final center =
+          entry.value.fold<Offset>(
+            Offset.zero,
+            (sum, n) => sum + n.screenOffset,
+          ) /
+          entry.value.length.toDouble();
 
       final maxDist = entry.value
           .map((n) => (n.screenOffset - center).distance + n.radius + 14)
@@ -1398,27 +1428,39 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
 
     for (final proj in links) {
       final link = proj.link;
-      final isConnected = activeId != null &&
+      final isConnected =
+          activeId != null &&
           (proj.source.node.id == activeId || proj.target.node.id == activeId);
       final isSelected = selectedLink == link;
 
-      final valRatio = maxVal <= 0 ? 0.5 : (link.value / maxVal).clamp(0.0, 1.0);
-      final baseWidth = link.strokeWidth ??
+      final valRatio = maxVal <= 0
+          ? 0.5
+          : (link.value / maxVal).clamp(0.0, 1.0);
+      final baseWidth =
+          link.strokeWidth ??
           (minLinkWidth + (maxLinkWidth - minLinkWidth) * valRatio);
-      final finalWidth = (isSelected || isConnected) ? baseWidth + 1.6 : baseWidth;
+      final finalWidth = (isSelected || isConnected)
+          ? baseWidth + 1.6
+          : baseWidth;
 
-      final alpha = (showActiveItem && (activeId != null || selectedLink != null))
+      final alpha =
+          (showActiveItem && (activeId != null || selectedLink != null))
           ? (isConnected || isSelected ? linkOpacity + 0.35 : 0.12)
           : linkOpacity;
 
-      final color = link.color ??
+      final color =
+          link.color ??
           linkColorOverride ??
           proj.source.node.color ??
           colorScheme.outline;
 
-      final effectiveAlpha = (alpha * proj.opacity * introProgress).clamp(0.0, 1.0);
-      final linkColor = (isSelected ? (activeColorOverride ?? colorScheme.primary) : color)
-          .withValues(alpha: effectiveAlpha);
+      final effectiveAlpha = (alpha * proj.opacity * introProgress).clamp(
+        0.0,
+        1.0,
+      );
+      final linkColor =
+          (isSelected ? (activeColorOverride ?? colorScheme.primary) : color)
+              .withValues(alpha: effectiveAlpha);
 
       final p1 = proj.source.screenOffset;
       final p2 = proj.target.screenOffset;
@@ -1500,7 +1542,12 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
     );
     final rrect = RRect.fromRectAndRadius(pillRect, const Radius.circular(6));
 
-    canvas.drawRRect(rrect, Paint()..color = bgColor..style = PaintingStyle.fill);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = bgColor
+        ..style = PaintingStyle.fill,
+    );
     canvas.drawRRect(
       rrect,
       Paint()
@@ -1508,7 +1555,10 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0,
     );
-    painter.paint(canvas, center - Offset(painter.width / 2, painter.height / 2));
+    painter.paint(
+      canvas,
+      center - Offset(painter.width / 2, painter.height / 2),
+    );
   }
 
   void _drawArrow(
@@ -1553,7 +1603,8 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
       final node = proj.node;
       final isActive = activeId == node.id;
       final isDragged = draggedNodeId == node.id;
-      final isConnected = activeId != null &&
+      final isConnected =
+          activeId != null &&
           projectedLinks.any(
             (l) =>
                 (l.source.node.id == activeId && l.target.node.id == node.id) ||
@@ -1566,7 +1617,8 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
           : 1.0;
 
       final nodeColor = node.color ?? nodeColorOverride ?? colorScheme.primary;
-      final currentRadius = proj.radius * (isActive ? pulseScale : 1.0) * introProgress;
+      final currentRadius =
+          proj.radius * (isActive ? pulseScale : 1.0) * introProgress;
       final opacity = (proj.opacity * alpha).clamp(0.0, 1.0);
 
       final center = proj.screenOffset;
@@ -1596,29 +1648,93 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
       // Render shape
       switch (node.shape) {
         case NetworkNodeShape.circle:
-          _drawCircleNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawCircleNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.card:
         case NetworkNodeShape.pill:
-          _drawCardNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawCardNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.star:
-          _drawStarNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawStarNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.diamond:
-          _drawDiamondNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawDiamondNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.hexagon:
-          _drawHexagonNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawHexagonNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.square:
-          _drawSquareNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawSquareNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.triangle:
-          _drawTriangleNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawTriangleNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
         case NetworkNodeShape.custom:
-          _drawCustomNode(canvas, center, currentRadius, nodeColor, opacity, isActive, node);
+          _drawCustomNode(
+            canvas,
+            center,
+            currentRadius,
+            nodeColor,
+            opacity,
+            isActive,
+            node,
+          );
           break;
       }
     }
@@ -1680,7 +1796,14 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
         align: TextAlign.center,
       );
     } else if (node.icon != null && radius >= 10) {
-      _drawIcon(canvas, center, node.icon!, Colors.white, radius * 1.05, opacity);
+      _drawIcon(
+        canvas,
+        center,
+        node.icon!,
+        Colors.white,
+        radius * 1.05,
+        opacity,
+      );
     } else if (showValues && radius >= 12) {
       _drawText(
         canvas,
@@ -1695,14 +1818,39 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
     // SocialNode badges: Verified checkmark & Status dot
     if (node is SocialNode) {
       if (node.isVerified && radius >= 12) {
-        final badgeCenter = Offset(center.dx + radius * 0.72, center.dy - radius * 0.72);
-        canvas.drawCircle(badgeCenter, 5.5, Paint()..color = const Color(0xFF0284C7)..style = PaintingStyle.fill);
+        final badgeCenter = Offset(
+          center.dx + radius * 0.72,
+          center.dy - radius * 0.72,
+        );
+        canvas.drawCircle(
+          badgeCenter,
+          5.5,
+          Paint()
+            ..color = const Color(0xFF0284C7)
+            ..style = PaintingStyle.fill,
+        );
         _drawIcon(canvas, badgeCenter, Icons.check, Colors.white, 7, opacity);
       }
       if (node.statusColor != null && radius >= 10) {
-        final statusCenter = Offset(center.dx + radius * 0.72, center.dy + radius * 0.72);
-        canvas.drawCircle(statusCenter, 4.5, Paint()..color = node.statusColor!..style = PaintingStyle.fill);
-        canvas.drawCircle(statusCenter, 4.5, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.0);
+        final statusCenter = Offset(
+          center.dx + radius * 0.72,
+          center.dy + radius * 0.72,
+        );
+        canvas.drawCircle(
+          statusCenter,
+          4.5,
+          Paint()
+            ..color = node.statusColor!
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawCircle(
+          statusCenter,
+          4.5,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
       }
     }
   }
@@ -1783,7 +1931,14 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
       final iconOffset = (node is AgentMemoryNode && radius >= 13)
           ? Offset(center.dx, center.dy + 3)
           : center;
-      _drawIcon(canvas, iconOffset, node.icon!, Colors.white, radius * 0.85, opacity);
+      _drawIcon(
+        canvas,
+        iconOffset,
+        node.icon!,
+        Colors.white,
+        radius * 0.85,
+        opacity,
+      );
     }
   }
 
@@ -1832,7 +1987,14 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
     );
 
     if (node.icon != null && radius >= 10) {
-      _drawIcon(canvas, center, node.icon!, Colors.white, radius * 0.8, opacity);
+      _drawIcon(
+        canvas,
+        center,
+        node.icon!,
+        Colors.white,
+        radius * 0.8,
+        opacity,
+      );
     }
   }
 
@@ -1938,19 +2100,38 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
       ..isAntiAlias = true;
 
     final borderPaint = Paint()
-      ..color = (isActive ? Colors.amber : Colors.white).withValues(alpha: 0.85 * opacity)
+      ..color = (isActive ? Colors.amber : Colors.white).withValues(
+        alpha: 0.85 * opacity,
+      )
       ..strokeWidth = isActive ? 2.4 : 1.4
       ..style = PaintingStyle.stroke
       ..isAntiAlias = true;
 
     if (node.customPainter != null) {
-      node.customPainter!(canvas, center, radius, fillPaint, borderPaint, opacity, isActive);
+      node.customPainter!(
+        canvas,
+        center,
+        radius,
+        fillPaint,
+        borderPaint,
+        opacity,
+        isActive,
+      );
       return;
     }
 
     if (node.customPath != null) {
       final path = node.customPath!(center, radius);
-      _drawPathNode(canvas, center, path, color, opacity, isActive, node, radius);
+      _drawPathNode(
+        canvas,
+        center,
+        path,
+        color,
+        opacity,
+        isActive,
+        node,
+        radius,
+      );
       return;
     }
 
@@ -1988,14 +2169,23 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = (isActive ? Colors.amber : Colors.white).withValues(alpha: 0.85 * opacity)
+        ..color = (isActive ? Colors.amber : Colors.white).withValues(
+          alpha: 0.85 * opacity,
+        )
         ..strokeWidth = isActive ? 2.5 : 1.4
         ..style = PaintingStyle.stroke
         ..isAntiAlias = true,
     );
 
     if (node.icon != null && radius >= 10) {
-      _drawIcon(canvas, center, node.icon!, Colors.white, radius * 0.85, opacity);
+      _drawIcon(
+        canvas,
+        center,
+        node.icon!,
+        Colors.white,
+        radius * 0.85,
+        opacity,
+      );
     } else if (showValues && radius >= 12) {
       _drawText(
         canvas,
@@ -2049,7 +2239,10 @@ class _AdvancedNetworkGraphPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    painter.paint(canvas, center - Offset(painter.width / 2, painter.height / 2));
+    painter.paint(
+      canvas,
+      center - Offset(painter.width / 2, painter.height / 2),
+    );
   }
 
   void _drawDashedPath(
@@ -2125,8 +2318,12 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
     final isKgLink = link is KnowledgeGraphLink;
     final isSocialLink = link is SocialLink;
 
-    final title = node?.label ?? link?.label ?? '${link?.source} -> ${link?.target}';
-    final subtitle = node?.subtitle ?? node?.group ?? (link != null ? '${link.source} to ${link.target}' : null);
+    final title =
+        node?.label ?? link?.label ?? '${link?.source} -> ${link?.target}';
+    final subtitle =
+        node?.subtitle ??
+        node?.group ??
+        (link != null ? '${link.source} to ${link.target}' : null);
 
     return Material(
       color: Colors.transparent,
@@ -2152,7 +2349,9 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (node.color ?? colorScheme.primary).withValues(alpha: 0.35),
+                  color: (node.color ?? colorScheme.primary).withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
@@ -2170,7 +2369,11 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
             Row(
               children: [
                 if (isNode && node?.icon != null) ...[
-                  Icon(node!.icon, size: 14, color: colorScheme.onInverseSurface),
+                  Icon(
+                    node!.icon,
+                    size: 14,
+                    color: colorScheme.onInverseSurface,
+                  ),
                   const SizedBox(width: 6),
                 ],
                 Expanded(
@@ -2187,7 +2390,11 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
                 ),
                 if (isSocialNode && node.isVerified) ...[
                   const SizedBox(width: 4),
-                  const Icon(Icons.verified, size: 13, color: Colors.lightBlueAccent),
+                  const Icon(
+                    Icons.verified,
+                    size: 13,
+                    color: Colors.lightBlueAccent,
+                  ),
                 ],
               ],
             ),
@@ -2207,7 +2414,10 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 node.handle!,
-                style: const TextStyle(color: Colors.cyanAccent, fontSize: 10.5),
+                style: const TextStyle(
+                  color: Colors.cyanAccent,
+                  fontSize: 10.5,
+                ),
               ),
             ],
             if (isAgentMemory) ...[
@@ -2217,7 +2427,9 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
                   Text(
                     'Importance: ${(node.importance * 100).toInt()}%',
                     style: TextStyle(
-                      color: colorScheme.onInverseSurface.withValues(alpha: 0.85),
+                      color: colorScheme.onInverseSurface.withValues(
+                        alpha: 0.85,
+                      ),
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2227,7 +2439,9 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
                     Text(
                       node.recency!,
                       style: TextStyle(
-                        color: colorScheme.onInverseSurface.withValues(alpha: 0.7),
+                        color: colorScheme.onInverseSurface.withValues(
+                          alpha: 0.7,
+                        ),
                         fontSize: 9.5,
                       ),
                     ),
@@ -2251,7 +2465,10 @@ class _DefaultAdvancedTooltip extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'Similarity: ${(link.similarity! * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: Colors.lightGreenAccent, fontSize: 10),
+                style: const TextStyle(
+                  color: Colors.lightGreenAccent,
+                  fontSize: 10,
+                ),
               ),
             ],
             if (isSocialLink) ...[

@@ -95,11 +95,24 @@ convert y to TMS only when issuing provider requests.
 
 `GlobeOfflineTilePackStore` is the persistence boundary for manifests and
 encoded tile bytes. Implement it with the application's preferred filesystem,
-database, or platform storage. Keep tile writes durable before recording them
-as complete in any downloader progress state, and delete pack metadata and
-payloads together. The storage SPI is provider-neutral: it does not prescribe a filesystem,
+database, or platform storage. A successful `writeTile` must durably replace
+one tile payload as a whole; readers must never observe a partial payload.
+Stores that expose `GlobeOfflineTilePackAtomicWriter` make this per-tile
+atomicity explicit through `writeTileAtomically`. This is not a transaction
+covering every tile in a pack. Delete pack metadata and payloads together.
+The storage SPI is provider-neutral: it does not prescribe a filesystem,
 database, or platform persistence implementation, and it does not turn
 `GlobeMemoryTileCache` into persistent storage.
+
+Stores may additionally implement
+`GlobeOfflineTilePackOperationCoordinator`. Its `runExclusive` capability
+serializes acquisition, inspection, and deletion for one pack id. A persistent
+adapter can back this with a database transaction, OS file lock, or durable
+lease to coordinate multiple manager instances and processes. An in-memory
+mutex only coordinates callers sharing that adapter instance. The capability
+is optional to preserve existing store implementations; without it, the
+application remains responsible for coordinating concurrent operations.
+Adapters must release their lock after both successful and failed callbacks.
 
 ## Offline tile-pack acquisition
 
@@ -115,13 +128,76 @@ checks the store for each planned tile and reuses payloads already present.
 Each successful tile payload is written before it is counted as complete.
 After interruption or failures, call the manager again with the same manifest
 and store to fetch only missing tiles. The store implementation must make
-individual tile writes durable/atomic and coordinate pack deletion with active
-operations at the application level.
+individual tile writes durable/atomic. Use the optional operation coordinator
+to serialize deletion with active operations, or coordinate them at the
+application level when the store does not provide that capability.
 
+When the store implements `GlobeOfflineTilePackOperationCoordinator`, the
+manager holds the per-pack exclusive operation lock for the full acquisition,
+including source reads and tile commits. Tile writes use
+`GlobeOfflineTilePackAtomicWriter` when available; otherwise the base store's
+`writeTile` contract still requires an atomic, durable single-tile replacement.
 The manager does not own or dispose the repository, source, or store. It does
 not implement HTTP, persistent storage, background execution, or platform
 notifications. Cancellation is cooperative; an in-flight source request may
 finish before its worker observes the cancellation signal.
+
+## Offline tile-pack integrity and recovery
+
+Manifests may include per-tile digest metadata through
+`GlobeOfflineTilePackTileIntegrity`. The algorithm identifier and expected
+digest are persisted with the manifest; digest calculation is provided by an
+application through `GlobeOfflineTilePackDigest`. Tenun does not select a
+cryptographic algorithm or add a crypto dependency.
+
+The acquisition manager verifies existing payloads before reuse and verifies
+new downloads before writing them. A corrupt existing payload is treated as
+missing and fetched again. A newly fetched payload that fails verification is
+retried according to the configured retry policy and is never committed.
+Manifests containing checksums require a matching digest implementation.
+Inspection can verify checksums when given the same implementation and reports
+corrupt tile counts; without a verifier, checksum inspection is not performed.
+
+### Durable operation journal and crash recovery
+
+Stores may additionally implement `GlobeOfflineTilePackJournalStore` to
+persist a `GlobeOfflineTilePackJournal` for each acquisition. The journal
+records the manifest, operation status, last committed-coordinate checkpoint,
+and update time. Adapters must durably replace journal records before
+acknowledging `writeJournal`.
+
+The manager writes an in-progress journal before downloading, checkpoints
+verified existing payloads and each newly committed tile, then records a
+terminal state (`completed`, `incomplete`, or `cancelled`). If the process
+stops unexpectedly, the last journal remains in progress. On the next run,
+the manager detects a matching non-terminal journal and reconciles it against
+the actual tile store: it reads every planned coordinate and verifies any
+declared digest before reusing bytes. This repairs the narrow crash window
+where a tile commit succeeded but its journal checkpoint did not.
+
+The tile store remains authoritative; journal coordinates are never trusted as
+proof that payloads exist. A changed plan starts a fresh journal. If a journal
+write fails, acquisition surfaces the persistence error rather than silently
+claiming a durable checkpoint. Stores without the optional journal capability
+retain the earlier store-driven resume behavior. The lifecycle API can expose
+a journal for diagnostics, while callers should use pack inspection to verify
+actual availability.
+
+A store may also implement `GlobeOfflineTilePackTileReconciler` when it can
+enumerate stored tile keys. After the manager saves the current manifest, it
+asks this capability to remove payloads whose coordinates are no longer
+referenced by that manifest. This handles pack-id reuse with a changed tile
+plan and cleans up unreferenced payloads left by older interrupted operations.
+The result reports the number of pruned payloads. The manifest is committed
+before pruning, so interruption can leave harmless extra bytes but does not
+make the new manifest reference tiles that were deliberately removed. Stores
+that cannot enumerate tile keys can omit this optional capability.
+
+The journal SPI does not provide a concrete database, filesystem, encryption,
+or cross-process locking implementation. Durable adapters should combine it
+with `GlobeOfflineTilePackOperationCoordinator` where operations can run
+concurrently. A store's `deletePack` implementation must remove its journal
+record together with the manifest and tile payloads.
 
 ## Offline tile-pack lifecycle
 
@@ -130,8 +206,9 @@ store can opt into manifest enumeration by implementing the separate
 `GlobeOfflineTilePackCatalog` capability; keeping this optional avoids forcing
 existing `GlobeOfflineTilePackStore` adapters to add a listing method.
 Inspection checks each manifest coordinate and reports missing/present tile
-counts and encoded bytes. It is a point-in-time presence check, not image
-validation or checksum verification, and costs one store read per tile.
+counts and encoded bytes. It is a point-in-time check and costs one store read
+per tile. When supplied with a digest verifier, it also verifies manifest
+checksums and reports corrupt payloads separately from missing data.
 
 Deletion delegates to the store so the adapter can remove metadata and payloads
 according to its own transaction model. Inspection and deletion use the same
@@ -139,6 +216,59 @@ optional per-pack operation coordinator as acquisition. If the store does not
 implement that capability, the application must coordinate downloads,
 inspection, and deletion itself. Cross-instance/process safety is provided
 only when the adapter's coordinator actually spans those instances/processes.
+
+### Offline tile-pack storage quotas and eviction
+
+Applications can enforce a total offline-pack budget with
+`GlobeOfflineTilePackLifecycle.evictToQuota`. The operation inventories
+persisted payload bytes and removes least-recently-used packs until the budget
+is met or no safe candidates remain. It reports bytes before/after, evicted
+pack ids, and whether the requested quota was achievable.
+
+Stores opt into persistent pin/access metadata through
+`GlobeOfflineTilePackRetentionStore`. Pinned packs are never automatically
+evicted. Applications should call `recordAccess` when a pack is actually used;
+without an access timestamp, eviction falls back to the manifest creation time.
+Stores without this optional capability remain compatible but cannot persist
+pin state or accurate LRU ordering.
+
+Pass `protectedPackIds` for packs needed by the current workflow. A store may
+also implement `GlobeOfflineTilePackUseRegistry` so active map/rendering
+consumers can protect packs from eviction. The lifecycle checks that registry
+again while holding the per-pack operation coordinator lock before deletion.
+For reliable protection across processes, both capabilities must be backed by
+shared durable state. Without a use registry, the application is responsible
+for ensuring no active reader holds tile leases. If protected or pinned packs
+prevent the quota from being met, eviction stops safely and reports
+`quotaMet == false`; it never overrides those protections.
+
+Eviction is pack-granular and uses inspected encoded payload bytes, not
+manifest estimates. Inspection is O(total tile count) and quota enforcement is
+best-effort across packs rather than one global transaction. The application
+should serialize concurrent quota passes and pack creation at a higher level.
+
+### Offline tile-pack scheduling and pause/resume
+
+`GlobeOfflineTilePackManager.download` accepts an optional tile
+`priority` callback. Lower integer values are scheduled first; equal-priority
+tiles retain their manifest order. This lets applications put viewport-near,
+high-resolution, or otherwise urgent tiles ahead of background coverage
+without coupling Tenun to a geographic policy or task queue.
+
+Pass a `GlobeOfflineTilePackDownloadControl` to pause, resume, or cancel an
+acquisition. Pause is cooperative: an in-flight source request may finish, but
+its result is held until resume and is not committed while paused. Cancellation
+wakes paused workers. The existing bounded worker count and retry policy remain
+in effect.
+
+Progress and recovery continue to use the optional durable
+`GlobeOfflineTilePackJournalStore`. The journal is checkpointed after each
+committed tile; a paused operation remains non-terminal and can resume in the
+same process, while a process restart reconciles the journal against actual
+stored payloads. Applications should persist their own user-facing queue
+metadata (such as task labels, global priority, and retry-after policy) outside
+the tile-pack journal. Tenun deliberately does not own a background scheduler,
+OS task API, network policy, or cross-pack global concurrency limit.
 
 ## Decoded image ownership
 

@@ -128,7 +128,7 @@ abstract final class GlobeOfflineTilePackPlanner {
         longitude: region.east,
         zoom: zoom,
       );
-      final size = GlobeTileMath.matrixSizeAtZoom(zoom);
+      final size = GlobeTileMath.matrixSizeAtZoom;
       final yStart = northWest.y;
       final yEnd = southEast.y;
       final xRanges = region.west <= region.east
@@ -191,7 +191,9 @@ class GlobeOfflineTilePackManifest {
     this.license,
     this.scheme = GlobeTileScheme.xyz,
     this.estimatedBytes,
-  }) : tiles = List.unmodifiable(tiles) {
+    Iterable<GlobeOfflineTilePackTileIntegrity> integrity = const [],
+  }) : tiles = List.unmodifiable(tiles),
+       integrity = List.unmodifiable(integrity) {
     if (packId.trim().isEmpty ||
         sourceId.trim().isEmpty ||
         sourceName.trim().isEmpty ||
@@ -204,6 +206,21 @@ class GlobeOfflineTilePackManifest {
     }
     if (estimatedBytes != null && estimatedBytes! < 0) {
       throw ArgumentError.value(estimatedBytes, 'estimatedBytes');
+    }
+    final tileSet = this.tiles.toSet();
+    if (tileSet.length != this.tiles.length) {
+      throw ArgumentError('Manifest tiles must be unique.');
+    }
+    final integrityTiles = <GlobeTileCoordinate>{};
+    for (final item in this.integrity) {
+      if (item.algorithm.trim().isEmpty ||
+          item.digest.trim().isEmpty ||
+          !tileSet.contains(item.tile) ||
+          !integrityTiles.add(item.tile)) {
+        throw ArgumentError(
+          'Integrity entries must reference unique manifest tiles.',
+        );
+      }
     }
     for (final tile in this.tiles) {
       if (tile.zoom < minZoom || tile.zoom > maxZoom) {
@@ -225,8 +242,34 @@ class GlobeOfflineTilePackManifest {
   final List<GlobeTileCoordinate> tiles;
   final int? estimatedBytes;
   final DateTime createdAt;
+  final List<GlobeOfflineTilePackTileIntegrity> integrity;
+
+  GlobeOfflineTilePackTileIntegrity? integrityFor(GlobeTileCoordinate tile) {
+    for (final item in integrity) {
+      if (item.tile == tile) return item;
+    }
+    return null;
+  }
 
   int get tileCount => tiles.length;
+}
+
+/// Expected encoded-payload digest for one canonical tile coordinate.
+class GlobeOfflineTilePackTileIntegrity {
+  const GlobeOfflineTilePackTileIntegrity({
+    required this.tile,
+    required this.algorithm,
+    required this.digest,
+  });
+  final GlobeTileCoordinate tile;
+  final String algorithm;
+  final String digest;
+}
+
+/// Computes a stable digest for encoded tile bytes.
+abstract interface class GlobeOfflineTilePackDigest {
+  String get algorithm;
+  String digest(Uint8List bytes);
 }
 
 /// Persistence SPI for offline packs.
@@ -246,10 +289,7 @@ abstract interface class GlobeOfflineTilePackStore {
     Uint8List bytes,
   );
 
-  Future<Uint8List?> readTile(
-    String packId,
-    GlobeTileCoordinate coordinate,
-  );
+  Future<Uint8List?> readTile(String packId, GlobeTileCoordinate coordinate);
 
   Future<void> deletePack(String packId);
 }
@@ -286,8 +326,130 @@ abstract interface class GlobeOfflineTilePackAtomicWriter
 /// only coordinates callers sharing that adapter instance.
 abstract interface class GlobeOfflineTilePackOperationCoordinator
     implements GlobeOfflineTilePackStore {
-  Future<T> runExclusive<T>(
+  Future<T> runExclusive<T>(String packId, Future<T> Function() operation);
+}
+
+/// Durable state of an offline-pack acquisition operation.
+enum GlobeOfflineTilePackJournalStatus {
+  inProgress,
+  completed,
+  incomplete,
+  cancelled,
+}
+
+/// Crash-recovery checkpoint for one pack acquisition.
+///
+/// The journal is a recovery hint, not proof that a tile exists. On resume,
+/// the manager reconciles every coordinate against the store and verifies
+/// payload digests before deciding what can be reused.
+class GlobeOfflineTilePackJournal {
+  GlobeOfflineTilePackJournal({
+    required this.manifest,
+    required this.status,
+    required Iterable<GlobeTileCoordinate> committedTiles,
+    required this.updatedAt,
+  }) : committedTiles = List.unmodifiable(committedTiles) {
+    final allowed = manifest.tiles.toSet();
+    if (this.committedTiles.toSet().length != this.committedTiles.length ||
+        this.committedTiles.any((tile) => !allowed.contains(tile))) {
+      throw ArgumentError(
+        'Journal checkpoints must contain unique coordinates from the manifest.',
+      );
+    }
+  }
+
+  final GlobeOfflineTilePackManifest manifest;
+  final GlobeOfflineTilePackJournalStatus status;
+  final List<GlobeTileCoordinate> committedTiles;
+  final DateTime updatedAt;
+
+  /// Whether this checkpoint describes the same planned tile set and source.
+  ///
+  /// A changed plan starts a fresh journal; persisted tile bytes are still
+  /// independently checked by the manager before reuse.
+  bool matches(GlobeOfflineTilePackManifest candidate) {
+    if (manifest.packId != candidate.packId ||
+        manifest.sourceId != candidate.sourceId ||
+        manifest.scheme != candidate.scheme ||
+        manifest.minZoom != candidate.minZoom ||
+        manifest.maxZoom != candidate.maxZoom ||
+        manifest.tiles.length != candidate.tiles.length ||
+        manifest.integrity.length != candidate.integrity.length) {
+      return false;
+    }
+    final tiles = manifest.tiles.toSet();
+    if (candidate.tiles.any((tile) => !tiles.contains(tile))) return false;
+    for (final item in manifest.integrity) {
+      final other = candidate.integrityFor(item.tile);
+      if (other == null ||
+          other.algorithm != item.algorithm ||
+          other.digest != item.digest) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+/// Optional durable journal capability for crash recovery.
+///
+/// Implementations must durably replace a journal record before completing
+/// each method. The journal may lag a tile write if the process crashes
+/// between the two commits; recovery always reconciles against actual payloads.
+abstract interface class GlobeOfflineTilePackJournalStore
+    implements GlobeOfflineTilePackStore {
+  Future<GlobeOfflineTilePackJournal?> readJournal(String packId);
+
+  Future<void> writeJournal(GlobeOfflineTilePackJournal journal);
+}
+
+/// Optional capability for reconciling payloads left behind by an older plan.
+///
+/// Implementations remove every stored tile for [packId] whose canonical XYZ
+/// coordinate is not in [retainedTiles], and return the number removed. The
+/// operation must be serialized with pack acquisition/deletion by the
+/// [GlobeOfflineTilePackOperationCoordinator] when concurrent access is
+/// possible. Stores that cannot enumerate their tile keys can omit this
+/// capability; their existing behavior remains unchanged.
+abstract interface class GlobeOfflineTilePackTileReconciler
+    implements GlobeOfflineTilePackStore {
+  Future<int> removeUnreferencedTiles(
     String packId,
-    Future<T> Function() operation,
+    Set<GlobeTileCoordinate> retainedTiles,
   );
+}
+
+/// Optional retention metadata for offline-pack quota management.
+class GlobeOfflineTilePackRetention {
+  const GlobeOfflineTilePackRetention({
+    this.isPinned = false,
+    this.lastAccessedAt,
+  });
+
+  /// Pinned packs are never selected for automatic eviction.
+  final bool isPinned;
+
+  /// Most recent application-reported use; null falls back to manifest creation.
+  final DateTime? lastAccessedAt;
+}
+
+/// Optional persistence capability for pinning and LRU metadata.
+abstract interface class GlobeOfflineTilePackRetentionStore
+    implements GlobeOfflineTilePackStore {
+  Future<GlobeOfflineTilePackRetention?> readRetention(String packId);
+
+  Future<void> writeRetention(
+    String packId,
+    GlobeOfflineTilePackRetention retention,
+  );
+}
+
+/// Optional application-owned registry for packs currently in use.
+///
+/// Implementations should include readers/renderers that hold active tile
+/// leases, not only downloads. Use the operation coordinator as well to
+/// serialize deletion against acquisition and inspection.
+abstract interface class GlobeOfflineTilePackUseRegistry
+    implements GlobeOfflineTilePackStore {
+  Future<bool> isPackInUse(String packId);
 }
