@@ -261,6 +261,31 @@ its result is held until resume and is not committed while paused. Cancellation
 wakes paused workers. The existing bounded worker count and retry policy remain
 in effect.
 
+### Source-level request coordination and retry backoff
+
+Applications can share one `GlobeOfflineTilePackInMemoryRequestCoordinator`
+between managers to enforce FIFO request concurrency and minimum start
+intervals per source id across multiple packs in the same Dart isolate. The
+coordinator is optional; without it, the manager retains its per-download
+worker limit. A custom `GlobeOfflineTilePackRequestCoordinator` can integrate
+with an application-wide or distributed scheduler.
+
+Pass `requestPolicy` to `download` to provide the current
+`GlobeOfflineTilePackRequestPolicy` for a source. The policy can be derived
+from connectivity, data saver, battery, user settings, or provider quotas.
+The coordinator re-reads the policy before starting queued requests, so a
+reduced concurrency limit or changed request interval applies to queued work.
+Already-running requests are not interrupted. Different source ids have
+independent queues; share the same coordinator instance to coordinate across
+managers.
+
+Configure `GlobeOfflineTilePackRetryBackoff` for deterministic exponential
+delays between failed attempts. The default delay is zero for compatibility.
+The source adapter remains responsible for classifying transient errors,
+provider-specific Retry-After handling, jitter, credentials, and actual
+network requests. Tenun does not inspect platform connectivity or impose a
+global policy unless the application injects and shares a coordinator.
+
 Progress and recovery continue to use the optional durable
 `GlobeOfflineTilePackJournalStore`. The journal is checkpointed after each
 committed tile; a paused operation remains non-terminal and can resume in the

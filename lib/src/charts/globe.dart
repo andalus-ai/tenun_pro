@@ -15,4 +15,5 @@ export 'enterprise_analytics/globe_raster_layer.dart';
 export 'enterprise_analytics/globe_offline_tile_pack.dart';
 
 export 'enterprise_analytics/globe_offline_tile_pack_manager.dart';
+export 'enterprise_analytics/globe_offline_tile_pack_scheduling.dart';
 export 'enterprise_analytics/globe_offline_tile_pack_lifecycle.dart';
