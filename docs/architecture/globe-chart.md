@@ -415,3 +415,39 @@ applications while allowing raster and vector rendering to follow one camera.
   live datasets.
 - Respect reduced-motion policy when camera inertia or animated data layers
   are introduced.
+
+
+## Multi-provider raster source failover
+
+Wrap an ordered list of compatible providers with
+`GlobeFailoverRasterTileSource` and pass that wrapper to the existing
+`GlobeTileRepository`. The first source is primary; a null tile response or
+an error accepted by `shouldFailover` advances to the next provider. The
+callback lets an application distinguish transient provider outages from
+permanent failures such as invalid credentials or forbidden requests. If every
+eligible provider fails, the wrapper throws
+`GlobeTileSourceFailoverException` with the individual provider errors.
+
+Every provider must use the same decoded tile pixel size. Zoom ranges may
+differ: providers that do not support the requested zoom are skipped. Tile
+coordinates remain canonical XYZ in the repository; the wrapper converts y
+for each candidate's XYZ/TMS scheme independently. The wrapper advertises the
+union of configured zoom ranges so the repository can pass requests to the
+provider that supports them.
+
+Attribution and license metadata include all providers in the pool. This is
+deliberate: the repository cache is keyed by the pool id, so a cached tile may
+have originated from any provider. The wrapper exposes the complete
+`attributions` list, `lastSuccessfulSourceId`, and an optional
+`onSourceSelected` callback for diagnostics. If an application needs exact
+per-tile attribution, it must persist provider provenance alongside its own
+cache entries; the current `GlobeTileCache` byte-only contract does not carry
+that metadata.
+
+Failover is sequential and request-scoped. It does not silently change
+provider credentials, terms, geographic coverage, or licensing policy. Use
+provider adapters to enforce their terms and inject a failure predicate that
+only retries errors safe to fail over. The wrapper does not add HTTP,
+connectivity, circuit-breaker, or retry dependencies. It composes with
+application-owned source health/circuit-breaker decorators and leaves cache
+lookup and request coalescing in `GlobeTileRepository`.
