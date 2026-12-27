@@ -22,6 +22,47 @@ class GlobeOfflineTilePackCancellation {
   }
 }
 
+/// Cooperative pause/resume control for one offline-pack download.
+///
+/// Pausing is cooperative: an in-flight source request may finish, but its
+/// payload is not committed until the control is resumed. Cancellation wakes
+/// paused workers and terminates the operation.
+class GlobeOfflineTilePackDownloadControl
+    extends GlobeOfflineTilePackCancellation {
+  bool _isPaused = false;
+  Completer<void>? _resumeSignal;
+
+  bool get isPaused => _isPaused;
+
+  void pause() {
+    if (isCancelled || _isPaused) return;
+    _isPaused = true;
+    _resumeSignal = Completer<void>();
+  }
+
+  void resume() {
+    if (!_isPaused) return;
+    _isPaused = false;
+    final signal = _resumeSignal;
+    _resumeSignal = null;
+    if (signal != null && !signal.isCompleted) signal.complete();
+  }
+
+  @override
+  void cancel() {
+    super.cancel();
+    resume();
+  }
+
+  Future<void> waitUntilResumed() async {
+    while (_isPaused && !isCancelled) {
+      final signal = _resumeSignal;
+      if (signal == null) return;
+      await signal.future;
+    }
+  }
+}
+
 /// Current counters emitted by [GlobeOfflineTilePackManager].
 class GlobeOfflineTilePackProgress {
   const GlobeOfflineTilePackProgress({
@@ -31,6 +72,7 @@ class GlobeOfflineTilePackProgress {
     required this.reusedTiles,
     required this.failedTiles,
     this.corruptTiles = 0,
+    this.isPaused = false,
     required this.bytesStored,
   });
 
@@ -40,6 +82,7 @@ class GlobeOfflineTilePackProgress {
   final int reusedTiles;
   final int failedTiles;
   final int corruptTiles;
+  final bool isPaused;
   final int bytesStored;
 
   double get fraction =>
@@ -112,6 +155,8 @@ class GlobeOfflineTilePackManager {
     int maxRetries = 2,
     int? maxBytes,
     GlobeOfflineTilePackCancellation? cancellation,
+    GlobeOfflineTilePackDownloadControl? control,
+    int Function(GlobeTileCoordinate tile)? priority,
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) {
     final candidate = store;
@@ -124,6 +169,8 @@ class GlobeOfflineTilePackManager {
           maxRetries: maxRetries,
           maxBytes: maxBytes,
           cancellation: cancellation,
+          control: control,
+          priority: priority,
           onProgress: onProgress,
         ),
       );
@@ -134,6 +181,8 @@ class GlobeOfflineTilePackManager {
       maxRetries: maxRetries,
       maxBytes: maxBytes,
       cancellation: cancellation,
+      control: control,
+      priority: priority,
       onProgress: onProgress,
     );
   }
@@ -144,6 +193,8 @@ class GlobeOfflineTilePackManager {
     int maxRetries = 2,
     int? maxBytes,
     GlobeOfflineTilePackCancellation? cancellation,
+    GlobeOfflineTilePackDownloadControl? control,
+    int Function(GlobeTileCoordinate tile)? priority,
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) async {
     if (maxConcurrentDownloads <= 0) {
@@ -159,6 +210,10 @@ class GlobeOfflineTilePackManager {
     if (maxBytes != null && maxBytes < 0) {
       throw ArgumentError.value(maxBytes, 'maxBytes', 'Cannot be negative.');
     }
+    if (cancellation != null && control != null && cancellation != control) {
+      throw ArgumentError('Pass either cancellation or control, not both.');
+    }
+    final operationControl = control ?? cancellation;
 
     final journalStore = store is GlobeOfflineTilePackJournalStore
         ? store as GlobeOfflineTilePackJournalStore
@@ -218,6 +273,15 @@ class GlobeOfflineTilePackManager {
         }
       }
     }
+    if (priority != null) {
+      final originalOrder = <GlobeTileCoordinate, int>{
+        for (var i = 0; i < pending.length; i++) pending[i]: i,
+      };
+      pending.sort((a, b) {
+        final order = priority(a).compareTo(priority(b));
+        return order != 0 ? order : originalOrder[a]!.compareTo(originalOrder[b]!);
+      });
+    }
     if (maxBytes != null && bytesStored > maxBytes) {
       throw StateError(
         'Existing pack data ($bytesStored bytes) exceeds the configured '
@@ -269,7 +333,7 @@ class GlobeOfflineTilePackManager {
     var nextIndex = 0;
     var quotaReached = false;
     final failures = <GlobeTileCoordinate, Object>{};
-    final token = cancellation ?? GlobeOfflineTilePackCancellation();
+    final token = operationControl ?? GlobeOfflineTilePackCancellation();
 
     void emitProgress() {
       onProgress?.call(
@@ -280,6 +344,7 @@ class GlobeOfflineTilePackManager {
           reusedTiles: reused,
           failedTiles: failures.length,
           corruptTiles: corrupt,
+          isPaused: control?.isPaused ?? false,
           bytesStored: bytesStored,
         ),
       );
@@ -289,6 +354,8 @@ class GlobeOfflineTilePackManager {
 
     Future<void> worker() async {
       while (!token.isCancelled && !quotaReached) {
+        if (control != null) await control.waitUntilResumed();
+        if (token.isCancelled || quotaReached) return;
         if (nextIndex >= pending.length) return;
         final tile = pending[nextIndex++];
         Object? lastError;
@@ -298,6 +365,8 @@ class GlobeOfflineTilePackManager {
           if (token.isCancelled || quotaReached) break;
           try {
             final bytes = await repository.getTile(tile);
+            if (token.isCancelled) break;
+            if (control != null) await control.waitUntilResumed();
             if (token.isCancelled) break;
             if (quotaReached) {
               lastError = StateError('The configured storage quota was reached.');
