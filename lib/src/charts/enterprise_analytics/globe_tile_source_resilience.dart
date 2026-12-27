@@ -109,6 +109,10 @@ class GlobeTileSourceCircuitBreaker {
   }
 
   void recordSuccess() {
+    // A late success from a request started before the circuit opened must
+    // not close it. Only a successful half-open probe may recover an open
+    // circuit.
+    if (_openedAt != null && !_probeInFlight) return;
     _consecutiveFailures = 0;
     _openedAt = null;
     _probeInFlight = false;
