@@ -51,6 +51,17 @@ typedef GlobeTileSourceClock = DateTime Function();
 /// Circuit-breaker states exposed for diagnostics and UI.
 enum GlobeTileSourceCircuitState { closed, open, halfOpen }
 
+/// A request permit issued by [GlobeTileSourceCircuitBreaker].
+///
+/// Permits prevent late completions from requests made before an opened
+/// circuit from accidentally closing a newer circuit generation.
+class GlobeTileSourceCircuitPermit {
+  const GlobeTileSourceCircuitPermit._(this._generation, this._isProbe);
+
+  final int _generation;
+  final bool _isProbe;
+}
+
 /// A small circuit breaker for one source.
 ///
 /// After [failureThreshold] retryable failures, requests are rejected for
@@ -74,6 +85,7 @@ class GlobeTileSourceCircuitBreaker {
   int _consecutiveFailures = 0;
   DateTime? _openedAt;
   bool _probeInFlight = false;
+  int _generation = 0;
 
   GlobeTileSourceCircuitState get state {
     final openedAt = _openedAt;
@@ -87,8 +99,11 @@ class GlobeTileSourceCircuitBreaker {
   int get consecutiveFailures => _consecutiveFailures;
   DateTime? get retryAt => _openedAt?.add(openDuration);
 
-  /// Throws if the circuit is open or another half-open probe is in flight.
-  void beforeRequest(String sourceId) {
+  /// Admits a request or throws while the circuit is open.
+  ///
+  /// Exactly one permit is issued while half-open; concurrent callers are
+  /// rejected until that probe completes.
+  GlobeTileSourceCircuitPermit beforeRequest(String sourceId) {
     final current = state;
     if (current == GlobeTileSourceCircuitState.open) {
       throw GlobeTileSourceCircuitOpenException(
@@ -104,32 +119,39 @@ class GlobeTileSourceCircuitBreaker {
         );
       }
       _probeInFlight = true;
+      return GlobeTileSourceCircuitPermit._(_generation, true);
     }
+    return GlobeTileSourceCircuitPermit._(_generation, false);
   }
 
-  void recordSuccess() {
-    // A late success from a request started before the circuit opened must
-    // not close it. Only a successful half-open probe may recover an open
-    // circuit.
-    if (_openedAt != null && !_probeInFlight) return;
+  void recordSuccess(GlobeTileSourceCircuitPermit permit) {
+    if (permit._generation != _generation) return;
+    if (_openedAt != null && !permit._isProbe) return;
     _consecutiveFailures = 0;
     _openedAt = null;
     _probeInFlight = false;
+    if (permit._isProbe) _generation++;
   }
 
-  void recordRetryableFailure() {
+  void recordRetryableFailure(GlobeTileSourceCircuitPermit permit) {
+    if (permit._generation != _generation) return;
     _probeInFlight = false;
     _consecutiveFailures++;
     if (_consecutiveFailures >= failureThreshold) {
       _openedAt = _clock();
+      _generation++;
     }
   }
 
   /// Releases a half-open probe without counting a non-retryable error.
   ///
   /// The circuit remains open for another interval if the probe failed.
-  void recordNonRetryableFailure() {
-    if (_probeInFlight) _openedAt = _clock();
+  void recordNonRetryableFailure(GlobeTileSourceCircuitPermit permit) {
+    if (permit._generation != _generation) return;
+    if (permit._isProbe) {
+      _openedAt = _clock();
+      _generation++;
+    }
     _probeInFlight = false;
   }
 
@@ -138,6 +160,7 @@ class GlobeTileSourceCircuitBreaker {
     _consecutiveFailures = 0;
     _openedAt = null;
     _probeInFlight = false;
+    _generation++;
   }
 }
 
@@ -228,20 +251,20 @@ class GlobeResilientRasterTileSource implements GlobeRasterTileSource {
     StackTrace? lastStackTrace;
 
     for (var attempt = 1; attempt <= retryPolicy.maxAttempts; attempt++) {
-      circuitBreaker.beforeRequest(metadata.id);
+      final permit = circuitBreaker.beforeRequest(metadata.id);
       try {
         final bytes = await source.loadTile(request);
-        circuitBreaker.recordSuccess();
+        circuitBreaker.recordSuccess(permit);
         return bytes;
       } catch (error, stackTrace) {
         lastError = error;
         lastStackTrace = stackTrace;
         if (!failureClassifier(error)) {
-          circuitBreaker.recordNonRetryableFailure();
+          circuitBreaker.recordNonRetryableFailure(permit);
           rethrow;
         }
 
-        circuitBreaker.recordRetryableFailure();
+        circuitBreaker.recordRetryableFailure(permit);
         if (attempt == retryPolicy.maxAttempts) break;
 
         final retryAfter = error is GlobeTileSourceException
