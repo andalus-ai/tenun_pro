@@ -75,6 +75,7 @@ class GlobeOfflineTilePackInMemoryRequestCoordinator
         request: request,
         complete: result.complete,
         completeError: result.completeError,
+        sourceId: sourceId,
       ),
     );
     _pump(sourceId, queue);
@@ -154,6 +155,7 @@ class _QueuedSourceRequest<T> {
     required this.request,
     required this.complete,
     required this.completeError,
+    required this.sourceId,
   });
 
   final GlobeOfflineTilePackRequestPolicy Function(String sourceId) policy;
@@ -161,8 +163,7 @@ class _QueuedSourceRequest<T> {
   final void Function(T value) complete;
   final void Function(Object error, StackTrace stackTrace) completeError;
 
-  // Set by the coordinator before execution.
-  String sourceId = '';
+  final String sourceId;
 }
 
 /// Deterministic exponential retry delay for tile acquisition.
