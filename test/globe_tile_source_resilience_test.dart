@@ -152,14 +152,15 @@ void main() {
       );
 
       // A request began while closed, then another request opened the circuit.
-      breaker.beforeRequest('test-source');
-      breaker.recordRetryableFailure();
-      breaker.recordSuccess();
+      final lateRequest = breaker.beforeRequest('test-source');
+      final failingRequest = breaker.beforeRequest('test-source');
+      breaker.recordRetryableFailure(failingRequest);
+      breaker.recordSuccess(lateRequest);
 
       expect(breaker.state, GlobeTileSourceCircuitState.open);
       now = now.add(const Duration(seconds: 6));
-      breaker.beforeRequest('test-source');
-      breaker.recordSuccess();
+      final recoveryProbe = breaker.beforeRequest('test-source');
+      breaker.recordSuccess(recoveryProbe);
       expect(breaker.state, GlobeTileSourceCircuitState.closed);
     });
 
@@ -170,16 +171,16 @@ void main() {
         openDuration: const Duration(seconds: 1),
         clock: () => now,
       );
-      breaker.beforeRequest('test-source');
-      breaker.recordRetryableFailure();
+      final initialRequest = breaker.beforeRequest('test-source');
+      breaker.recordRetryableFailure(initialRequest);
       now = now.add(const Duration(seconds: 2));
 
-      breaker.beforeRequest('test-source');
+      final recoveryProbe = breaker.beforeRequest('test-source');
       expect(
         () => breaker.beforeRequest('test-source'),
         throwsA(isA<GlobeTileSourceCircuitOpenException>()),
       );
-      breaker.recordSuccess();
+      breaker.recordSuccess(recoveryProbe);
       expect(breaker.state, GlobeTileSourceCircuitState.closed);
     });
 
