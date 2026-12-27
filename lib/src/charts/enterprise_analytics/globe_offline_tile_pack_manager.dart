@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'globe_offline_tile_pack.dart';
+import 'globe_offline_tile_pack_scheduling.dart';
 import 'globe_tiles.dart';
 
 /// Raised when a durable journal checkpoint cannot be committed.
@@ -19,6 +23,47 @@ class GlobeOfflineTilePackCancellation {
 
   void cancel() {
     _isCancelled = true;
+  }
+}
+
+/// Cooperative pause/resume control for one offline-pack download.
+///
+/// Pausing is cooperative: an in-flight source request may finish, but its
+/// payload is not committed until the control is resumed. Cancellation wakes
+/// paused workers and terminates the operation.
+class GlobeOfflineTilePackDownloadControl
+    extends GlobeOfflineTilePackCancellation {
+  bool _isPaused = false;
+  Completer<void>? _resumeSignal;
+
+  bool get isPaused => _isPaused;
+
+  void pause() {
+    if (isCancelled || _isPaused) return;
+    _isPaused = true;
+    _resumeSignal = Completer<void>();
+  }
+
+  void resume() {
+    if (!_isPaused) return;
+    _isPaused = false;
+    final signal = _resumeSignal;
+    _resumeSignal = null;
+    if (signal != null && !signal.isCompleted) signal.complete();
+  }
+
+  @override
+  void cancel() {
+    super.cancel();
+    resume();
+  }
+
+  Future<void> waitUntilResumed() async {
+    while (_isPaused && !isCancelled) {
+      final signal = _resumeSignal;
+      if (signal == null) return;
+      await signal.future;
+    }
   }
 }
 
@@ -95,11 +140,13 @@ class GlobeOfflineTilePackManager {
     required this.repository,
     required this.store,
     this.digest,
+    this.requestCoordinator,
   });
 
   final GlobeTileRepository repository;
   final GlobeOfflineTilePackStore store;
   final GlobeOfflineTilePackDigest? digest;
+  final GlobeOfflineTilePackRequestCoordinator? requestCoordinator;
 
   /// Acquires [manifest], serializing against other operations when the
   /// store implements [GlobeOfflineTilePackOperationCoordinator].
@@ -112,6 +159,55 @@ class GlobeOfflineTilePackManager {
     int maxRetries = 2,
     int? maxBytes,
     GlobeOfflineTilePackCancellation? cancellation,
+    GlobeOfflineTilePackDownloadControl? control,
+    int Function(GlobeTileCoordinate tile)? priority,
+    GlobeOfflineTilePackRequestPolicy Function(String sourceId)? requestPolicy,
+    GlobeOfflineTilePackRetryBackoff retryBackoff =
+        const GlobeOfflineTilePackRetryBackoff(),
+    void Function(GlobeOfflineTilePackProgress progress)? onProgress,
+  }) {
+    final candidate = store;
+    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
+      return candidate.runExclusive(
+        manifest.packId,
+        () => _downloadUnlocked(
+          manifest: manifest,
+          maxConcurrentDownloads: maxConcurrentDownloads,
+          maxRetries: maxRetries,
+          maxBytes: maxBytes,
+          cancellation: cancellation,
+          control: control,
+          priority: priority,
+          requestPolicy: requestPolicy,
+          retryBackoff: retryBackoff,
+          onProgress: onProgress,
+        ),
+      );
+    }
+    return _downloadUnlocked(
+      manifest: manifest,
+      maxConcurrentDownloads: maxConcurrentDownloads,
+      maxRetries: maxRetries,
+      maxBytes: maxBytes,
+      cancellation: cancellation,
+      control: control,
+      priority: priority,
+      requestPolicy: requestPolicy,
+      retryBackoff: retryBackoff,
+      onProgress: onProgress,
+    );
+  }
+
+  Future<GlobeOfflineTilePackDownloadResult> _downloadUnlocked({
+    required GlobeOfflineTilePackManifest manifest,
+    int maxConcurrentDownloads = 4,
+    int maxRetries = 2,
+    int? maxBytes,
+    GlobeOfflineTilePackCancellation? cancellation,
+    GlobeOfflineTilePackDownloadControl? control,
+    int Function(GlobeTileCoordinate tile)? priority,
+    GlobeOfflineTilePackRequestPolicy Function(String sourceId)? requestPolicy,
+    required GlobeOfflineTilePackRetryBackoff retryBackoff,
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) {
     final candidate = store;
@@ -153,12 +249,17 @@ class GlobeOfflineTilePackManager {
         'Must be positive.',
       );
     }
+    retryBackoff.validate();
     if (maxRetries < 0) {
       throw ArgumentError.value(maxRetries, 'maxRetries', 'Cannot be negative.');
     }
     if (maxBytes != null && maxBytes < 0) {
       throw ArgumentError.value(maxBytes, 'maxBytes', 'Cannot be negative.');
     }
+    if (cancellation != null && control != null && cancellation != control) {
+      throw ArgumentError('Pass either cancellation or control, not both.');
+    }
+    final operationControl = control ?? cancellation;
 
     final journalStore = store is GlobeOfflineTilePackJournalStore
         ? store as GlobeOfflineTilePackJournalStore
@@ -218,6 +319,20 @@ class GlobeOfflineTilePackManager {
         }
       }
     }
+    if (priority != null) {
+      final originalOrder = <GlobeTileCoordinate, int>{
+        for (var i = 0; i < pending.length; i++) pending[i]: i,
+      };
+      final priorityByTile = <GlobeTileCoordinate, int>{
+        for (final tile in pending) tile: priority(tile),
+      };
+      pending.sort((a, b) {
+        final order = priorityByTile[a]!.compareTo(priorityByTile[b]!);
+        return order != 0
+            ? order
+            : originalOrder[a]!.compareTo(originalOrder[b]!);
+      });
+    }
     if (maxBytes != null && bytesStored > maxBytes) {
       throw StateError(
         'Existing pack data ($bytesStored bytes) exceeds the configured '
@@ -269,7 +384,7 @@ class GlobeOfflineTilePackManager {
     var nextIndex = 0;
     var quotaReached = false;
     final failures = <GlobeTileCoordinate, Object>{};
-    final token = cancellation ?? GlobeOfflineTilePackCancellation();
+    final token = operationControl ?? GlobeOfflineTilePackCancellation();
 
     void emitProgress() {
       onProgress?.call(
@@ -289,6 +404,8 @@ class GlobeOfflineTilePackManager {
 
     Future<void> worker() async {
       while (!token.isCancelled && !quotaReached) {
+        if (control != null) await control.waitUntilResumed();
+        if (token.isCancelled || quotaReached) return;
         if (nextIndex >= pending.length) return;
         final tile = pending[nextIndex++];
         Object? lastError;
@@ -297,7 +414,19 @@ class GlobeOfflineTilePackManager {
         for (var attempt = 0; attempt <= maxRetries; attempt++) {
           if (token.isCancelled || quotaReached) break;
           try {
-            final bytes = await repository.getTile(tile);
+            final coordinator = requestCoordinator;
+            final bytes = coordinator == null
+                ? await repository.getTile(tile)
+                : await coordinator.schedule<Uint8List?>(
+                    sourceId: source.id,
+                    policy: requestPolicy ??
+                        (_) => GlobeOfflineTilePackRequestPolicy(
+                              maxConcurrentRequests: maxConcurrentDownloads,
+                            ),
+                    request: () => repository.getTile(tile),
+                  );
+            if (token.isCancelled) break;
+            if (control != null) await control.waitUntilResumed();
             if (token.isCancelled) break;
             if (quotaReached) {
               lastError = StateError('The configured storage quota was reached.');
@@ -348,6 +477,10 @@ class GlobeOfflineTilePackManager {
             if (error is GlobeOfflineTilePackJournalWriteException) rethrow;
             lastError = error;
             if (quotaReached || attempt == maxRetries) break;
+            final delay = retryBackoff.delayBeforeRetry(attempt + 1);
+            if (delay > Duration.zero) {
+              await Future<void>.delayed(delay);
+            }
           }
         }
 

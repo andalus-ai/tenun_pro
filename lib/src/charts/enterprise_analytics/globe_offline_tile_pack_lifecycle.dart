@@ -148,14 +148,23 @@ class GlobeOfflineTilePackLifecycle {
     if (candidate is! GlobeOfflineTilePackRetentionStore) {
       throw UnsupportedError('This store does not support pack retention metadata.');
     }
-    final current = await candidate.readRetention(packId);
-    await candidate.writeRetention(
-      packId,
-      GlobeOfflineTilePackRetention(
-        isPinned: pinned,
-        lastAccessedAt: current?.lastAccessedAt,
-      ),
-    );
+    Future<void> update() async {
+      final current = await candidate.readRetention(packId);
+      await candidate.writeRetention(
+        packId,
+        GlobeOfflineTilePackRetention(
+          isPinned: pinned,
+          lastAccessedAt: current?.lastAccessedAt,
+        ),
+      );
+    }
+
+    final coordinator = store;
+    if (coordinator is GlobeOfflineTilePackOperationCoordinator) {
+      await coordinator.runExclusive(packId, update);
+    } else {
+      await update();
+    }
   }
 
   /// Records application-level use for least-recently-used eviction.
@@ -164,14 +173,23 @@ class GlobeOfflineTilePackLifecycle {
     if (candidate is! GlobeOfflineTilePackRetentionStore) {
       throw UnsupportedError('This store does not support pack retention metadata.');
     }
-    final current = await candidate.readRetention(packId);
-    await candidate.writeRetention(
-      packId,
-      GlobeOfflineTilePackRetention(
-        isPinned: current?.isPinned ?? false,
-        lastAccessedAt: accessedAt ?? DateTime.now().toUtc(),
-      ),
-    );
+    Future<void> update() async {
+      final current = await candidate.readRetention(packId);
+      await candidate.writeRetention(
+        packId,
+        GlobeOfflineTilePackRetention(
+          isPinned: current?.isPinned ?? false,
+          lastAccessedAt: accessedAt ?? DateTime.now().toUtc(),
+        ),
+      );
+    }
+
+    final coordinator = store;
+    if (coordinator is GlobeOfflineTilePackOperationCoordinator) {
+      await coordinator.runExclusive(packId, update);
+    } else {
+      await update();
+    }
   }
 
   /// Evicts least-recently-used packs until [maxBytes] is met or no safe
@@ -213,8 +231,18 @@ class GlobeOfflineTilePackLifecycle {
     }
 
     final bytesBefore = totalBytes;
+    final inUse = <String>{};
+    final registry = store;
+    if (registry is GlobeOfflineTilePackUseRegistry) {
+      for (final packId in inspections.keys) {
+        if (await registry.isPackInUse(packId)) inUse.add(packId);
+      }
+    }
     final candidates = inspections.keys
-        .where((id) => !pinned.contains(id) && !protectedPackIds.contains(id))
+        .where((id) =>
+            !pinned.contains(id) &&
+            !protectedPackIds.contains(id) &&
+            !inUse.contains(id))
         .toList()
       ..sort((a, b) {
         final order = accessTimes[a]!.compareTo(accessTimes[b]!);
@@ -225,13 +253,26 @@ class GlobeOfflineTilePackLifecycle {
       if (totalBytes <= maxBytes) break;
       final coordinator = store;
       Future<bool> deleteIfUnused() async {
+        final retentionStore = store;
+        if (retentionStore is GlobeOfflineTilePackRetentionStore) {
+          final latestRetention =
+              await retentionStore.readRetention(packId);
+          if (latestRetention?.isPinned ?? false) {
+            pinned.add(packId);
+            return false;
+          }
+        }
         final registry = store;
         if (registry is GlobeOfflineTilePackUseRegistry &&
             await registry.isPackInUse(packId)) {
+          inUse.add(packId);
           return false;
         }
         final latest = await _inspectUnlocked(packId);
-        if (latest == null) return true;
+        if (latest == null) {
+          totalBytes -= inspections[packId]?.encodedBytes ?? 0;
+          return true;
+        }
         await store.deletePack(packId);
         totalBytes -= latest.encodedBytes;
         return true;
@@ -246,7 +287,7 @@ class GlobeOfflineTilePackLifecycle {
     final remainingProtected = <String>{
       ...pinned,
       ...protectedPackIds,
-      ...candidates.where((id) => !evicted.contains(id)),
+      ...inUse,
     };
     return GlobeOfflineTilePackEvictionResult(
       maxBytes: maxBytes,

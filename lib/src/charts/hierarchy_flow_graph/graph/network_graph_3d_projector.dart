@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' as vmath;
 
 import 'network_graph_types.dart';
@@ -48,7 +48,10 @@ class NetworkGraph3DProjector {
   const NetworkGraph3DProjector();
 
   /// Creates a rotation [Matrix4] around X (pitch) and Y (yaw) axes.
-  static vmath.Matrix4 createRotationMatrix(double rotationX, double rotationY) {
+  static vmath.Matrix4 createRotationMatrix(
+    double rotationX,
+    double rotationY,
+  ) {
     final matrix = vmath.Matrix4.identity();
     matrix.rotateX(rotationX);
     matrix.rotateY(rotationY);

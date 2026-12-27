@@ -1,12 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'simple_network_graph_chart.dart';
 
 /// Dimensions supported by the advanced network graph.
-enum NetworkGraphDimension {
-  twoD,
-  threeD,
-}
+enum NetworkGraphDimension { twoD, threeD }
 
 /// Layout algorithms supported by the network graph.
 enum NetworkGraphLayout {
@@ -19,25 +16,23 @@ enum NetworkGraphLayout {
 }
 
 /// Edge line rendering style.
-enum NetworkLinkStyle {
-  solid,
-  dashed,
-  dotted,
-}
+enum NetworkLinkStyle { solid, dashed, dotted }
 
 /// Function signature for generating a custom vector [Path] for a node.
-typedef NetworkNodeCustomPathBuilder = Path Function(Offset center, double radius);
+typedef NetworkNodeCustomPathBuilder =
+    Path Function(Offset center, double radius);
 
 /// Function signature for completely custom canvas rendering of a node.
-typedef NetworkNodeCustomPainter = void Function(
-  Canvas canvas,
-  Offset center,
-  double radius,
-  Paint fillPaint,
-  Paint borderPaint,
-  double opacity,
-  bool isActive,
-);
+typedef NetworkNodeCustomPainter =
+    void Function(
+      Canvas canvas,
+      Offset center,
+      double radius,
+      Paint fillPaint,
+      Paint borderPaint,
+      double opacity,
+      bool isActive,
+    );
 
 /// Geometric, card, or custom shape for rendered nodes.
 enum NetworkNodeShape {
@@ -70,10 +65,7 @@ enum NetworkNodeShape {
 }
 
 /// Target type for chart selection or hover events.
-enum NetworkSelectionType {
-  node,
-  link,
-}
+enum NetworkSelectionType { node, link }
 
 /// Physics simulation parameters for 2D and 3D force-directed layout.
 class NetworkGraphPhysicsConfig {
@@ -712,4 +704,3 @@ class SocialLink extends AdvancedNetworkLink {
     super.curvature = 0.0,
   }) : super(directed: !isMutual);
 }
-
