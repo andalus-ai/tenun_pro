@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'globe_offline_tile_pack.dart';
 import 'globe_tiles.dart';
 
