@@ -182,16 +182,58 @@ class GlobeTileRequest {
 /// decoding policy, retry behavior, and provider-specific terms of use.
 abstract interface class GlobeRasterTileSource {
   GlobeTileSourceMetadata get metadata;
-
-  /// Returns encoded image bytes, or null when the tile is not available.
   Future<Uint8List?> loadTile(GlobeTileRequest request);
 }
 
-/// Optional application-owned tile cache. Implementations can use memory,
-/// disk, an offline pack, or a combination without imposing storage packages.
+/// Provider identity and legal metadata for bytes returned by one source.
+class GlobeTileProvenance {
+  const GlobeTileProvenance({
+    required this.sourceId,
+    required this.sourceName,
+    required this.attribution,
+    this.license,
+  });
+  factory GlobeTileProvenance.fromMetadata(GlobeTileSourceMetadata metadata) =>
+      GlobeTileProvenance(
+        sourceId: metadata.id,
+        sourceName: metadata.name,
+        attribution: metadata.attribution,
+        license: metadata.license,
+      );
+  final String sourceId;
+  final String sourceName;
+  final String attribution;
+  final String? license;
+}
+
+/// Encoded tile bytes plus the provider that actually supplied them.
+class GlobeTileLoadResult {
+  GlobeTileLoadResult({required Uint8List bytes, this.provenance})
+      : bytes = Uint8List.fromList(bytes);
+  final Uint8List bytes;
+  final GlobeTileProvenance? provenance;
+  GlobeTileLoadResult copy() =>
+      GlobeTileLoadResult(bytes: bytes, provenance: provenance);
+}
+
+/// Optional richer source contract that reports actual provider provenance.
+abstract interface class GlobeProvenanceRasterTileSource
+    implements GlobeRasterTileSource {
+  Future<GlobeTileLoadResult?> loadTileWithProvenance(
+    GlobeTileRequest request,
+  );
+}
+
+/// Optional application-owned tile cache.
 abstract interface class GlobeTileCache {
   Future<Uint8List?> read(String key);
   Future<void> write(String key, Uint8List bytes);
+}
+
+/// Optional cache capability that persists provider provenance with bytes.
+abstract interface class GlobeTileProvenanceCache implements GlobeTileCache {
+  Future<GlobeTileLoadResult?> readTileEntry(String key);
+  Future<void> writeTileEntry(String key, GlobeTileLoadResult result);
 }
 
 /// Bounded in-memory LRU implementation of [GlobeTileCache].
@@ -202,7 +244,7 @@ abstract interface class GlobeTileCache {
 /// Oversized entries are not retained. This cache is intentionally ephemeral;
 /// applications needing persistence or offline packs should provide another
 /// [GlobeTileCache] implementation.
-class GlobeMemoryTileCache implements GlobeTileCache {
+class GlobeMemoryTileCache implements GlobeTileProvenanceCache {
   GlobeMemoryTileCache({
     this.maxEntries = 512,
     this.maxBytes = 64 * 1024 * 1024,
@@ -214,7 +256,7 @@ class GlobeMemoryTileCache implements GlobeTileCache {
 
   final int maxEntries;
   final int maxBytes;
-  final LinkedHashMap<String, Uint8List> _entries = LinkedHashMap();
+  final LinkedHashMap<String, GlobeTileLoadResult> _entries = LinkedHashMap();
   int _residentBytes = 0;
 
   int get length => _entries.length;
@@ -222,25 +264,42 @@ class GlobeMemoryTileCache implements GlobeTileCache {
 
   @override
   Future<Uint8List?> read(String key) async {
-    final bytes = _entries.remove(key);
-    if (bytes == null) return null;
-    _entries[key] = bytes;
-    return Uint8List.fromList(bytes);
+    final entry = _entries.remove(key);
+    if (entry == null) return null;
+    _entries[key] = entry;
+    return Uint8List.fromList(entry.bytes);
   }
 
   @override
   Future<void> write(String key, Uint8List bytes) async {
-    final previous = _entries.remove(key);
-    if (previous != null) _residentBytes -= previous.lengthInBytes;
-    if (bytes.lengthInBytes > maxBytes) return;
-
-    final copy = Uint8List.fromList(bytes);
-    _entries[key] = copy;
-    _residentBytes += copy.lengthInBytes;
+    await writeTileEntry(key, GlobeTileLoadResult(bytes: bytes));
     while (_entries.length > maxEntries || _residentBytes > maxBytes) {
       final oldestKey = _entries.keys.first;
       final oldest = _entries.remove(oldestKey)!;
       _residentBytes -= oldest.lengthInBytes;
+    }
+  }
+
+  @override
+  Future<GlobeTileLoadResult?> readTileEntry(String key) async {
+    final entry = _entries.remove(key);
+    if (entry == null) return null;
+    _entries[key] = entry;
+    return entry.copy();
+  }
+
+  @override
+  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) async {
+    final previous = _entries.remove(key);
+    if (previous != null) _residentBytes -= previous.bytes.lengthInBytes;
+    if (result.bytes.lengthInBytes > maxBytes) return;
+    final copy = result.copy();
+    _entries[key] = copy;
+    _residentBytes += copy.bytes.lengthInBytes;
+    while (_entries.length > maxEntries || _residentBytes > maxBytes) {
+      final oldestKey = _entries.keys.first;
+      final oldest = _entries.remove(oldestKey)!;
+      _residentBytes -= oldest.bytes.lengthInBytes;
     }
   }
 
@@ -260,20 +319,23 @@ class GlobeMemoryTileCache implements GlobeTileCache {
 }
 
 /// Fetches tiles through a source and optional cache, coalescing concurrent
-/// requests for the same source/tile pair.
+/// requests for the same source/tile pair. Use [getTileWithProvenance] when
+/// callers need the actual provider attribution and license.
 class GlobeTileRepository {
-  GlobeTileRepository({
-    required this.source,
-    this.cache,
-  }) {
+  GlobeTileRepository({required this.source, this.cache}) {
     source.metadata.validate();
   }
 
   final GlobeRasterTileSource source;
   final GlobeTileCache? cache;
-  final Map<String, Future<Uint8List?>> _inFlight = {};
+  final Map<String, Future<GlobeTileLoadResult?>> _inFlight = {};
 
-  Future<Uint8List?> getTile(GlobeTileCoordinate coordinate) async {
+  Future<Uint8List?> getTile(GlobeTileCoordinate coordinate) async =>
+      (await getTileWithProvenance(coordinate))?.bytes;
+
+  Future<GlobeTileLoadResult?> getTileWithProvenance(
+    GlobeTileCoordinate coordinate,
+  ) async {
     final metadata = source.metadata;
     if (coordinate.zoom < metadata.minZoom ||
         coordinate.zoom > metadata.maxZoom) {
@@ -282,15 +344,27 @@ class GlobeTileRepository {
         '${metadata.minZoom}..${metadata.maxZoom}.',
       );
     }
-    // Also validates x/y against the selected zoom matrix.
     GlobeTileMath.bounds(coordinate);
     final key = coordinate.cacheKey(metadata.id);
-    final cached = await cache?.read(key);
-    if (cached != null) return cached;
+
+    if (cache is GlobeTileProvenanceCache) {
+      final cached =
+          await (cache! as GlobeTileProvenanceCache).readTileEntry(key);
+      if (cached != null) return cached;
+    } else {
+      final cached = await cache?.read(key);
+      if (cached != null) {
+        return GlobeTileLoadResult(
+          bytes: cached,
+          provenance: source is GlobeProvenanceRasterTileSource
+              ? null
+              : GlobeTileProvenance.fromMetadata(metadata),
+        );
+      }
+    }
 
     final existing = _inFlight[key];
     if (existing != null) return existing;
-
     final request = GlobeTileRequest(
       coordinate: coordinate,
       sourceY: coordinate.sourceY(metadata.scheme),
@@ -304,14 +378,30 @@ class GlobeTileRepository {
     }
   }
 
-  Future<Uint8List?> _loadAndCache(
+  Future<GlobeTileLoadResult?> _loadAndCache(
     String key,
     GlobeTileRequest request,
   ) async {
-    final bytes = await source.loadTile(request);
-    if (bytes != null && cache != null) {
-      await cache!.write(key, bytes);
+    final GlobeTileLoadResult? result;
+    if (source is GlobeProvenanceRasterTileSource) {
+      result = await (source as GlobeProvenanceRasterTileSource)
+          .loadTileWithProvenance(request);
+    } else {
+      final bytes = await source.loadTile(request);
+      result = bytes == null
+          ? null
+          : GlobeTileLoadResult(
+              bytes: bytes,
+              provenance: GlobeTileProvenance.fromMetadata(source.metadata),
+            );
     }
-    return bytes;
+    if (result != null && cache != null) {
+      if (cache is GlobeTileProvenanceCache) {
+        await (cache! as GlobeTileProvenanceCache).writeTileEntry(key, result);
+      } else {
+        await cache!.write(key, result.bytes);
+      }
+    }
+    return result?.copy();
   }
 }
