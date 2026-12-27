@@ -277,9 +277,14 @@ class GlobeOfflineTilePackManager {
       final originalOrder = <GlobeTileCoordinate, int>{
         for (var i = 0; i < pending.length; i++) pending[i]: i,
       };
+      final priorityByTile = <GlobeTileCoordinate, int>{
+        for (final tile in pending) tile: priority(tile),
+      };
       pending.sort((a, b) {
-        final order = priority(a).compareTo(priority(b));
-        return order != 0 ? order : originalOrder[a]!.compareTo(originalOrder[b]!);
+        final order = priorityByTile[a]!.compareTo(priorityByTile[b]!);
+        return order != 0
+            ? order
+            : originalOrder[a]!.compareTo(originalOrder[b]!);
       });
     }
     if (maxBytes != null && bytesStored > maxBytes) {
