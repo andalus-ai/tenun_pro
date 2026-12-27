@@ -185,10 +185,11 @@ void main() {
 
     test('reopens when a half-open probe fails permanently', () async {
       var now = DateTime.utc(2026, 1, 1);
+      var retryableFailure = true;
       final source = _FakeSource(metadata, (_) async {
-        throw const GlobeTileSourceException(
+        throw GlobeTileSourceException(
           'still unavailable',
-          retryable: false,
+          retryable: retryableFailure,
         );
       });
       final breaker = GlobeTileSourceCircuitBreaker(
@@ -206,7 +207,9 @@ void main() {
         resilient.loadTile(request),
         throwsA(isA<GlobeTileSourceException>()),
       );
+      expect(breaker.state, GlobeTileSourceCircuitState.open);
       now = now.add(const Duration(seconds: 3));
+      retryableFailure = false;
       await expectLater(
         resilient.loadTile(request),
         throwsA(isA<GlobeTileSourceException>()),
