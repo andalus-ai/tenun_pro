@@ -143,6 +143,46 @@ void main() {
       expect(breaker.consecutiveFailures, 0);
     });
 
+    test('does not let a late success close an open circuit', () {
+      var now = DateTime.utc(2026, 1, 1);
+      final breaker = GlobeTileSourceCircuitBreaker(
+        failureThreshold: 1,
+        openDuration: const Duration(seconds: 5),
+        clock: () => now,
+      );
+
+      // A request began while closed, then another request opened the circuit.
+      breaker.beforeRequest('test-source');
+      breaker.recordRetryableFailure();
+      breaker.recordSuccess();
+
+      expect(breaker.state, GlobeTileSourceCircuitState.open);
+      now = now.add(const Duration(seconds: 6));
+      breaker.beforeRequest('test-source');
+      breaker.recordSuccess();
+      expect(breaker.state, GlobeTileSourceCircuitState.closed);
+    });
+
+    test('allows only one half-open recovery probe', () {
+      var now = DateTime.utc(2026, 1, 1);
+      final breaker = GlobeTileSourceCircuitBreaker(
+        failureThreshold: 1,
+        openDuration: const Duration(seconds: 1),
+        clock: () => now,
+      );
+      breaker.beforeRequest('test-source');
+      breaker.recordRetryableFailure();
+      now = now.add(const Duration(seconds: 2));
+
+      breaker.beforeRequest('test-source');
+      expect(
+        () => breaker.beforeRequest('test-source'),
+        throwsA(isA<GlobeTileSourceCircuitOpenException>()),
+      );
+      breaker.recordSuccess();
+      expect(breaker.state, GlobeTileSourceCircuitState.closed);
+    });
+
     test('reopens when a half-open probe fails permanently', () async {
       var now = DateTime.utc(2026, 1, 1);
       final source = _FakeSource(metadata, (_) async {
