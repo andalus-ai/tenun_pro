@@ -68,7 +68,7 @@ bool _defaultFailoverPredicate(
 /// The wrapper does not own provider health, retry timing, credentials,
 /// connectivity, or networking. Inject [shouldFailover] to stop on permanent
 /// failures. A null response advances to the next eligible provider.
-class GlobeFailoverRasterTileSource implements GlobeRasterTileSource {
+class GlobeFailoverRasterTileSource implements GlobeProvenanceRasterTileSource {
   GlobeFailoverRasterTileSource({
     required Iterable<GlobeRasterTileSource> sources,
     String id = 'globe-failover',
@@ -156,7 +156,13 @@ class GlobeFailoverRasterTileSource implements GlobeRasterTileSource {
   }
 
   @override
-  Future<Uint8List?> loadTile(GlobeTileRequest request) async {
+  Future<Uint8List?> loadTile(GlobeTileRequest request) async =>
+      (await loadTileWithProvenance(request))?.bytes;
+
+  @override
+  Future<GlobeTileLoadResult?> loadTileWithProvenance(
+    GlobeTileRequest request,
+  ) async {
     final failures = <GlobeTileSourceFailure>[];
     var eligibleSourceCount = 0;
     for (final source in sources) {
@@ -171,11 +177,26 @@ class GlobeFailoverRasterTileSource implements GlobeRasterTileSource {
         sourceY: request.coordinate.sourceY(sourceMetadata.scheme),
       );
       try {
-        final bytes = await source.loadTile(sourceRequest);
-        if (bytes == null) continue;
+        final GlobeTileLoadResult? result;
+        if (source is GlobeProvenanceRasterTileSource) {
+          result = await source.loadTileWithProvenance(sourceRequest);
+        } else {
+          final bytes = await source.loadTile(sourceRequest);
+          result = bytes == null
+              ? null
+              : GlobeTileLoadResult(
+                  bytes: bytes,
+                  provenance: GlobeTileProvenance.fromMetadata(sourceMetadata),
+                );
+        }
+        if (result == null) continue;
         lastSuccessfulSourceId = sourceMetadata.id;
         onSourceSelected?.call(sourceMetadata);
-        return Uint8List.fromList(bytes);
+        return GlobeTileLoadResult(
+          bytes: result.bytes,
+          provenance: result.provenance ??
+              GlobeTileProvenance.fromMetadata(sourceMetadata),
+        );
       } catch (error, stackTrace) {
         failures.add(
           GlobeTileSourceFailure(
