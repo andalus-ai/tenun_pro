@@ -203,5 +203,39 @@ void main() {
       expect(primary.calls, 1);
       expect(fallback.calls, 1);
     });
+
+    test('repository caches the actual fallback provider provenance', () async {
+      final primary = _FakeSource(
+        metadata: const GlobeTileSourceMetadata(
+          id: 'primary', name: 'Primary', attribution: '© Primary',
+          license: 'Primary license',
+        ),
+        error: StateError('primary unavailable'),
+      );
+      final fallback = _FakeSource(
+        metadata: const GlobeTileSourceMetadata(
+          id: 'fallback', name: 'Fallback', attribution: '© Fallback',
+          license: 'Fallback license',
+        ),
+        bytes: Uint8List.fromList([4, 5, 6]),
+      );
+      final pool = GlobeFailoverRasterTileSource(
+        sources: [primary, fallback],
+      );
+      final cache = GlobeMemoryTileCache();
+      final repository = GlobeTileRepository(source: pool, cache: cache);
+
+      final first = await repository.getTileWithProvenance(coordinate);
+      expect(first?.bytes, orderedEquals([4, 5, 6]));
+      expect(first?.provenance?.sourceId, 'fallback');
+      expect(first?.provenance?.attribution, '© Fallback');
+      expect(first?.provenance?.license, 'Fallback license');
+
+      final cached = await repository.getTileWithProvenance(coordinate);
+      expect(cached?.provenance?.sourceId, 'fallback');
+      expect(cached?.provenance?.sourceName, 'Fallback');
+      expect(primary.calls, 1);
+      expect(fallback.calls, 1);
+    });
   });
 }
