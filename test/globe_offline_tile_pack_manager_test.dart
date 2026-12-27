@@ -286,6 +286,29 @@ void main() {
       expect(control.isPaused, isFalse);
     });
 
+    test('cancellation wakes a paused download without fetching tiles',
+        () async {
+      final tile = const GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+      final source = _FakeTileSource();
+      final control = GlobeOfflineTilePackDownloadControl()..pause();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: _MemoryPackStore(),
+      );
+
+      final pending = manager.download(
+        manifest: _manifest([tile]),
+        control: control,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      control.cancel();
+
+      final result = await pending;
+      expect(result.status, GlobeOfflineTilePackDownloadStatus.cancelled);
+      expect(source.calls, isEmpty);
+      expect(control.isPaused, isFalse);
+    });
+
     test('resumes by reusing already persisted tile payloads', () async {
       final tiles = [
         const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
