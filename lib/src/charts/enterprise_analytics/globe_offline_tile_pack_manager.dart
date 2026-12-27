@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'globe_offline_tile_pack.dart';
+import 'globe_offline_tile_pack_scheduling.dart';
 import 'globe_tiles.dart';
 
 /// Raised when a durable journal checkpoint cannot be committed.
@@ -138,11 +139,13 @@ class GlobeOfflineTilePackManager {
     required this.repository,
     required this.store,
     this.digest,
+    this.requestCoordinator,
   });
 
   final GlobeTileRepository repository;
   final GlobeOfflineTilePackStore store;
   final GlobeOfflineTilePackDigest? digest;
+  final GlobeOfflineTilePackRequestCoordinator? requestCoordinator;
 
   /// Acquires [manifest], serializing against other operations when the
   /// store implements [GlobeOfflineTilePackOperationCoordinator].
@@ -157,6 +160,9 @@ class GlobeOfflineTilePackManager {
     GlobeOfflineTilePackCancellation? cancellation,
     GlobeOfflineTilePackDownloadControl? control,
     int Function(GlobeTileCoordinate tile)? priority,
+    GlobeOfflineTilePackRequestPolicy Function(String sourceId)? requestPolicy,
+    GlobeOfflineTilePackRetryBackoff retryBackoff =
+        const GlobeOfflineTilePackRetryBackoff(),
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) {
     final candidate = store;
@@ -171,6 +177,8 @@ class GlobeOfflineTilePackManager {
           cancellation: cancellation,
           control: control,
           priority: priority,
+          requestPolicy: requestPolicy,
+          retryBackoff: retryBackoff,
           onProgress: onProgress,
         ),
       );
@@ -183,6 +191,8 @@ class GlobeOfflineTilePackManager {
       cancellation: cancellation,
       control: control,
       priority: priority,
+      requestPolicy: requestPolicy,
+      retryBackoff: retryBackoff,
       onProgress: onProgress,
     );
   }
@@ -195,6 +205,8 @@ class GlobeOfflineTilePackManager {
     GlobeOfflineTilePackCancellation? cancellation,
     GlobeOfflineTilePackDownloadControl? control,
     int Function(GlobeTileCoordinate tile)? priority,
+    GlobeOfflineTilePackRequestPolicy Function(String sourceId)? requestPolicy,
+    required GlobeOfflineTilePackRetryBackoff retryBackoff,
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) async {
     if (maxConcurrentDownloads <= 0) {
@@ -204,6 +216,7 @@ class GlobeOfflineTilePackManager {
         'Must be positive.',
       );
     }
+    retryBackoff.validate();
     if (maxRetries < 0) {
       throw ArgumentError.value(maxRetries, 'maxRetries', 'Cannot be negative.');
     }
@@ -368,7 +381,17 @@ class GlobeOfflineTilePackManager {
         for (var attempt = 0; attempt <= maxRetries; attempt++) {
           if (token.isCancelled || quotaReached) break;
           try {
-            final bytes = await repository.getTile(tile);
+            final coordinator = requestCoordinator;
+            final bytes = coordinator == null
+                ? await repository.getTile(tile)
+                : await coordinator.schedule<Uint8List?>(
+                    sourceId: source.id,
+                    policy: requestPolicy ??
+                        (_) => GlobeOfflineTilePackRequestPolicy(
+                              maxConcurrentRequests: maxConcurrentDownloads,
+                            ),
+                    request: () => repository.getTile(tile),
+                  );
             if (token.isCancelled) break;
             if (control != null) await control.waitUntilResumed();
             if (token.isCancelled) break;
@@ -421,6 +444,10 @@ class GlobeOfflineTilePackManager {
             if (error is GlobeOfflineTilePackJournalWriteException) rethrow;
             lastError = error;
             if (quotaReached || attempt == maxRetries) break;
+            final delay = retryBackoff.delayBeforeRetry(attempt + 1);
+            if (delay > Duration.zero) {
+              await Future<void>.delayed(delay);
+            }
           }
         }
 
