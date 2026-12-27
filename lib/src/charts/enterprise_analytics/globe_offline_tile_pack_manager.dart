@@ -74,7 +74,6 @@ class GlobeOfflineTilePackProgress {
     required this.reusedTiles,
     required this.failedTiles,
     this.corruptTiles = 0,
-    this.isPaused = false,
     required this.bytesStored,
   });
 
@@ -84,7 +83,6 @@ class GlobeOfflineTilePackProgress {
   final int reusedTiles;
   final int failedTiles;
   final int corruptTiles;
-  final bool isPaused;
   final int bytesStored;
 
   double get fraction =>
@@ -346,7 +344,6 @@ class GlobeOfflineTilePackManager {
           reusedTiles: reused,
           failedTiles: failures.length,
           corruptTiles: corrupt,
-          isPaused: control?.isPaused ?? false,
           bytesStored: bytesStored,
         ),
       );
