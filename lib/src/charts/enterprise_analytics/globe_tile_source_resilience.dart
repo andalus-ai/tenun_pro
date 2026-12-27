@@ -122,6 +122,14 @@ class GlobeTileSourceCircuitBreaker {
     }
   }
 
+  /// Releases a half-open probe without counting a non-retryable error.
+  ///
+  /// The circuit remains open for another interval if the probe failed.
+  void recordNonRetryableFailure() {
+    if (_probeInFlight) _openedAt = _clock();
+    _probeInFlight = false;
+  }
+
   /// Clears breaker history, for explicit operator recovery.
   void reset() {
     _consecutiveFailures = 0;
@@ -225,7 +233,10 @@ class GlobeResilientRasterTileSource implements GlobeRasterTileSource {
       } catch (error, stackTrace) {
         lastError = error;
         lastStackTrace = stackTrace;
-        if (!failureClassifier(error)) rethrow;
+        if (!failureClassifier(error)) {
+          circuitBreaker.recordNonRetryableFailure();
+          rethrow;
+        }
 
         circuitBreaker.recordRetryableFailure();
         if (attempt == retryPolicy.maxAttempts) break;
