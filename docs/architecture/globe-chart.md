@@ -451,3 +451,36 @@ only retries errors safe to fail over. The wrapper does not add HTTP,
 connectivity, circuit-breaker, or retry dependencies. It composes with
 application-owned source health/circuit-breaker decorators and leaves cache
 lookup and request coalescing in `GlobeTileRepository`.
+
+
+## Per-tile provider provenance and cache attribution
+
+Use `GlobeTileRepository.getTileWithProvenance` when a map needs to show the
+actual provider that supplied a tile. The result contains encoded bytes and an
+optional immutable `GlobeTileProvenance` snapshot (provider id, name,
+attribution, and license). The original `getTile` method remains available
+and returns only bytes for existing callers.
+
+`GlobeFailoverRasterTileSource` implements the optional
+`GlobeProvenanceRasterTileSource` capability. It returns the metadata of the
+provider that actually supplied the successful bytes, including when a
+fallback succeeds. This is request-scoped and safe for concurrent tile loads;
+it does not infer provenance from a mutable "last provider" field.
+
+Caches can opt into `GlobeTileProvenanceCache` to persist tile bytes and
+provider metadata as one logical entry. `GlobeMemoryTileCache` implements
+this capability and accounts its LRU byte budget using encoded bytes only.
+Existing `GlobeTileCache` adapters remain source-compatible: the repository
+continues to write/read bytes through the original methods, but exact
+per-tile attribution cannot survive a cache hit unless the adapter implements
+the provenance capability. When migrating a persistent cache, store the
+provider id, display name, attribution, and license alongside each tile;
+treat older entries without provenance as unknown rather than assigning the
+current primary provider retroactively.
+
+The cache key continues to use the configured source or failover-pool id and
+canonical XYZ coordinate. Provider provenance is metadata, not part of the
+key, so a successful fallback can satisfy later reads without repeating the
+request. Applications must still obey each provider's licensing terms for
+cached/offline use and should display the cached entry's attribution, not
+the failover pool's aggregate attribution, when provenance is available.
