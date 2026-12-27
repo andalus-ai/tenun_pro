@@ -273,11 +273,6 @@ class GlobeMemoryTileCache implements GlobeTileProvenanceCache {
   @override
   Future<void> write(String key, Uint8List bytes) async {
     await writeTileEntry(key, GlobeTileLoadResult(bytes: bytes));
-    while (_entries.length > maxEntries || _residentBytes > maxBytes) {
-      final oldestKey = _entries.keys.first;
-      final oldest = _entries.remove(oldestKey)!;
-      _residentBytes -= oldest.lengthInBytes;
-    }
   }
 
   @override
@@ -307,7 +302,7 @@ class GlobeMemoryTileCache implements GlobeTileProvenanceCache {
   Future<bool> remove(String key) async {
     final removed = _entries.remove(key);
     if (removed == null) return false;
-    _residentBytes -= removed.lengthInBytes;
+    _residentBytes -= removed.bytes.lengthInBytes;
     return true;
   }
 
