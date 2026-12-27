@@ -247,6 +247,29 @@ manifest estimates. Inspection is O(total tile count) and quota enforcement is
 best-effort across packs rather than one global transaction. The application
 should serialize concurrent quota passes and pack creation at a higher level.
 
+### Offline tile-pack scheduling and pause/resume
+
+`GlobeOfflineTilePackManager.download` accepts an optional tile
+`priority` callback. Lower integer values are scheduled first; equal-priority
+tiles retain their manifest order. This lets applications put viewport-near,
+high-resolution, or otherwise urgent tiles ahead of background coverage
+without coupling Tenun to a geographic policy or task queue.
+
+Pass a `GlobeOfflineTilePackDownloadControl` to pause, resume, or cancel an
+acquisition. Pause is cooperative: an in-flight source request may finish, but
+its result is held until resume and is not committed while paused. Cancellation
+wakes paused workers. The existing bounded worker count and retry policy remain
+in effect.
+
+Progress and recovery continue to use the optional durable
+`GlobeOfflineTilePackJournalStore`. The journal is checkpointed after each
+committed tile; a paused operation remains non-terminal and can resume in the
+same process, while a process restart reconciles the journal against actual
+stored payloads. Applications should persist their own user-facing queue
+metadata (such as task labels, global priority, and retry-after policy) outside
+the tile-pack journal. Tenun deliberately does not own a background scheduler,
+OS task API, network policy, or cross-pack global concurrency limit.
+
 ## Decoded image ownership
 
 `GlobeRasterImageCache` decodes repository bytes into Flutter images and
