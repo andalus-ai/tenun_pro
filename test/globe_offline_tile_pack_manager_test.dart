@@ -513,14 +513,23 @@ void main() {
         store: _MemoryPackStore(),
       );
 
+      final stopwatch = Stopwatch()..start();
       final result = await manager.download(
         manifest: _manifest([tile]),
         maxRetries: 1,
+        retryBackoff: const GlobeOfflineTilePackRetryBackoff(
+          initialDelay: Duration(milliseconds: 10),
+          maximumDelay: Duration(milliseconds: 10),
+        ),
       );
+      stopwatch.stop();
 
       expect(result.isComplete, isTrue);
       expect(result.downloadedTiles, 1);
       expect(source.calls[tile], 2);
+      expect(stopwatch.elapsed, greaterThanOrEqualTo(
+        const Duration(milliseconds: 10),
+      ));
     });
 
     test('enforces actual byte quota and reports tiles not acquired', () async {
