@@ -71,6 +71,23 @@ void main() {
       expect(resilient.circuitBreaker.consecutiveFailures, 0);
     });
 
+    test('normalizes unclassified adapter errors as permanent failures',
+        () async {
+      final source = _FakeSource(metadata, (_) async {
+        throw StateError('adapter rejected an invalid request');
+      });
+      final resilient = GlobeResilientRasterTileSource(source: source);
+
+      await expectLater(
+        resilient.loadTile(request),
+        throwsA(
+          isA<GlobeTileSourceException>()
+              .having((error) => error.retryable, 'retryable', isFalse)
+              .having((error) => error.cause, 'cause', isA<StateError>()),
+        ),
+      );
+    });
+
     test('honors provider retry-after as a minimum delay', () async {
       var calls = 0;
       final delays = <Duration>[];
