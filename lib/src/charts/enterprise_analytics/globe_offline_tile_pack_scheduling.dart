@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'globe_tiles.dart';
+
 /// Live request limits for one raster tile source.
 ///
 /// Applications can derive these values from connectivity, battery, data
@@ -205,7 +207,7 @@ class GlobeOfflineTilePackRetryBackoff {
       micros = (micros * multiplier).clamp(
         0,
         maximumDelay.inMicroseconds.toDouble(),
-      );
+      ).toDouble();
     }
     return Duration(microseconds: micros.floor());
   }
