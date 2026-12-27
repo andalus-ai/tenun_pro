@@ -257,19 +257,31 @@ class GlobeResilientRasterTileSource implements GlobeRasterTileSource {
         circuitBreaker.recordSuccess(permit);
         return bytes;
       } catch (error, stackTrace) {
-        lastError = error;
+        final retryable = failureClassifier(error);
+        final sourceFailure = error is GlobeTileSourceException
+            ? GlobeTileSourceException(
+                error.message,
+                retryable: retryable,
+                retryAfter: error.retryAfter,
+                statusCode: error.statusCode,
+                cause: error.cause ?? error,
+              )
+            : GlobeTileSourceException(
+                error.toString(),
+                retryable: retryable,
+                cause: error,
+              );
+        lastError = sourceFailure;
         lastStackTrace = stackTrace;
-        if (!failureClassifier(error)) {
+        if (!retryable) {
           circuitBreaker.recordNonRetryableFailure(permit);
-          rethrow;
+          Error.throwWithStackTrace(sourceFailure, stackTrace);
         }
 
         circuitBreaker.recordRetryableFailure(permit);
         if (attempt == retryPolicy.maxAttempts) break;
 
-        final retryAfter = error is GlobeTileSourceException
-            ? error.retryAfter
-            : null;
+        final retryAfter = sourceFailure.retryAfter;
         final delay = retryPolicy.delayBeforeRetry(
           attempt,
           retryAfter: retryAfter,
