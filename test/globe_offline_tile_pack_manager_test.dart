@@ -227,6 +227,65 @@ void main() {
       expect(store.tiles.length, 4);
     });
 
+    test('downloads higher-priority tiles before lower-priority tiles', () async {
+      final tiles = [
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 1),
+      ];
+      final source = _FakeTileSource();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: _MemoryPackStore(),
+      );
+
+      final result = await manager.download(
+        manifest: _manifest(tiles),
+        maxConcurrentDownloads: 1,
+        priority: (tile) => tile.x == 1 ? 0 : 10,
+      );
+
+      expect(result.isComplete, isTrue);
+      expect(source.calls.keys.first, tiles[1]);
+      expect(source.calls.keys.toList(), [tiles[1], tiles[0], tiles[2]]);
+    });
+
+    test('pause holds queued work and resume continues from durable state',
+        () async {
+      final tiles = [
+        const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
+        const GlobeTileCoordinate(zoom: 1, x: 1, y: 0),
+      ];
+      final source = _FakeTileSource();
+      final store = _MemoryPackStore();
+      final control = GlobeOfflineTilePackDownloadControl()..pause();
+      final manager = GlobeOfflineTilePackManager(
+        repository: GlobeTileRepository(source: source),
+        store: store,
+      );
+
+      final pending = manager.download(
+        manifest: _manifest(tiles),
+        control: control,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(source.calls, isEmpty);
+      expect(control.isPaused, isTrue);
+      expect(
+        (await store.readJournal('pack'))!.status,
+        GlobeOfflineTilePackJournalStatus.inProgress,
+      );
+
+      control.resume();
+      final result = await pending;
+
+      expect(result.isComplete, isTrue);
+      expect(result.downloadedTiles, 2);
+      expect(source.calls.length, 2);
+      expect(control.isPaused, isFalse);
+    });
+
     test('resumes by reusing already persisted tile payloads', () async {
       final tiles = [
         const GlobeTileCoordinate(zoom: 1, x: 0, y: 0),
