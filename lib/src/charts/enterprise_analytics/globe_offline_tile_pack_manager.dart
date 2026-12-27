@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'globe_offline_tile_pack.dart';
 import 'globe_offline_tile_pack_scheduling.dart';
+import 'globe_tile_source_resilience.dart';
 import 'globe_tiles.dart';
 
 /// Raised when a durable journal checkpoint cannot be committed.
@@ -476,7 +477,12 @@ class GlobeOfflineTilePackManager {
           } catch (error) {
             if (error is GlobeOfflineTilePackJournalWriteException) rethrow;
             lastError = error;
-            if (quotaReached || attempt == maxRetries) break;
+            if (error is GlobeTileSourceCircuitOpenException ||
+                (error is GlobeTileSourceException && !error.retryable) ||
+                quotaReached ||
+                attempt == maxRetries) {
+              break;
+            }
             final delay = retryBackoff.delayBeforeRetry(attempt + 1);
             if (delay > Duration.zero) {
               await Future<void>.delayed(delay);
