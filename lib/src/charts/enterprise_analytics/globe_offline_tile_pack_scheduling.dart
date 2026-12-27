@@ -69,6 +69,7 @@ class GlobeOfflineTilePackInMemoryRequestCoordinator
     if (sourceId.trim().isEmpty) {
       throw ArgumentError.value(sourceId, 'sourceId', 'Must not be empty.');
     }
+    policy(sourceId).validate();
     final queue = _sources.putIfAbsent(sourceId, _SourceRequestQueue.new);
     final result = Completer<T>();
     queue.jobs.add(
@@ -91,8 +92,15 @@ class GlobeOfflineTilePackInMemoryRequestCoordinator
       try {
         while (queue.jobs.isNotEmpty) {
           final next = queue.jobs.first;
-          final currentPolicy = next.policy(sourceId);
-          currentPolicy.validate();
+          late final GlobeOfflineTilePackRequestPolicy currentPolicy;
+          try {
+            currentPolicy = next.policy(sourceId);
+            currentPolicy.validate();
+          } catch (error, stackTrace) {
+            queue.jobs.removeAt(0);
+            next.completeError(error, stackTrace);
+            continue;
+          }
           if (queue.active >= currentPolicy.maxConcurrentRequests) return;
 
           final now = DateTime.now();
@@ -115,11 +123,7 @@ class GlobeOfflineTilePackInMemoryRequestCoordinator
         }
       } finally {
         queue.pumping = false;
-        if (queue.jobs.isNotEmpty &&
-            queue.active <
-                queue.jobs.first.policy(sourceId).maxConcurrentRequests) {
-          _pump(sourceId, queue);
-        } else if (queue.jobs.isEmpty && queue.active == 0) {
+        if (queue.jobs.isEmpty && queue.active == 0) {
           _sources.remove(sourceId);
         }
       }
@@ -137,8 +141,6 @@ class GlobeOfflineTilePackInMemoryRequestCoordinator
       job.completeError(error, stackTrace);
     } finally {
       queue.active--;
-      // The source id is captured by the queued job's policy closure context
-      // at scheduling time; the caller passes it through this private field.
       _pump(job.sourceId, queue);
     }
   }
