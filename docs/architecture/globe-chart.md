@@ -351,6 +351,39 @@ configurable fallback zoom allows applications to limit ancestor fallback
 work. Tile failures can be observed through `onTileError` without coupling the
 chart to a logging or notification package.
 
+### Tile source health, retries, and circuit breaking
+
+Wrap a provider adapter with `GlobeResilientRasterTileSource` before creating
+`GlobeTileRepository` when shared source-level resilience is needed. The
+decorator retries only failures accepted by its
+`GlobeTileSourceFailureClassifier`; its default classifier retries
+`GlobeTileSourceException` values marked `retryable`. Permanent failures
+(such as invalid requests or authorization errors) are surfaced immediately.
+The offline pack manager also stops retrying explicitly permanent source
+failures and open-circuit rejections.
+
+Adapters should translate provider-specific errors into
+`GlobeTileSourceException`, preserving retryability, optional status code,
+and an optional `retryAfter` duration. A provider adapter can parse HTTP
+Retry-After headers or equivalent SDK metadata, but Tenun does not depend on
+HTTP or a particular client. The source retry policy uses the greater of its
+local exponential delay and the provider's retry-after hint.
+
+The optional `GlobeTileSourceCircuitBreaker` tracks consecutive retryable
+failures. It opens after the configured threshold, rejects requests during its
+cooldown, and admits one recovery probe in the half-open state. A successful
+probe closes the circuit; a failed probe opens it again. The breaker is
+inspectable and can be reset explicitly. Use one breaker per source adapter
+instance, or inject a shared breaker when multiple wrappers intentionally
+represent the same upstream service.
+
+Source-level retries are separate from offline-pack operation retries. When
+the resilient source owns retry timing, configure the pack manager with
+`maxRetries: 0` to avoid multiplying retry attempts. Tenun does not infer
+which errors are transient, add jitter, inspect connectivity, or silently
+retry permanent failures. Applications remain responsible for mapping
+provider errors accurately and for deciding when to surface an outage.
+
 The widget never disposes the supplied cache. The application owns the source,
 network policy, credentials, cache limits, and cache disposal. The widget owns
 only the leases it acquires. Keep `maxTiles`, `maxConcurrentLoads`, and mesh
