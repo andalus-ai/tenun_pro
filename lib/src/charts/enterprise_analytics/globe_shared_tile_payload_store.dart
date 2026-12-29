@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'globe_offline_tile_pack.dart';
@@ -41,7 +42,8 @@ class GlobeSharedTilePayloadReference {
 /// Deduplicating payload backend shared by persistent cache and offline packs.
 ///
 /// A backend stores bytes once per [payloadKey] and maintains independent
-/// owner references. Replacing a reference must be atomic. If two owners write
+/// owner references. Replacing one owner/payload reference must be atomic.
+/// If two owners write
 /// different bytes for the same payload key, the backend must reject the
 /// collision rather than silently serving one owner's content to the other.
 /// Removing an owner/reference may reclaim bytes only after the last reference
@@ -184,7 +186,8 @@ class GlobeSharedPayloadOfflineTilePackStore
     implements
         GlobeOfflineTilePackCatalog,
         GlobeOfflineTilePackAtomicWriter,
-        GlobeOfflineTilePackTileReconciler {
+        GlobeOfflineTilePackTileReconciler,
+        GlobeOfflineTilePackOperationCoordinator {
   GlobeSharedPayloadOfflineTilePackStore({
     required this.metadata,
     required this.payloads,
@@ -192,6 +195,31 @@ class GlobeSharedPayloadOfflineTilePackStore
 
   final GlobeOfflineTilePackMetadataStore metadata;
   final GlobeSharedTilePayloadStore payloads;
+  final Map<String, Future<void>> _packTails = {};
+
+  /// In-process FIFO coordination. A backend needing cross-instance or
+  /// cross-process exclusion must provide that guarantee at its own layer.
+  @override
+  Future<T> runExclusive<T>(
+    String packId,
+    Future<T> Function() operation,
+  ) async {
+    if (packId.trim().isEmpty) {
+      throw ArgumentError.value(packId, 'packId', 'Must not be empty.');
+    }
+    final previous = _packTails[packId] ?? Future<void>.value();
+    final gate = Completer<void>();
+    _packTails[packId] = gate.future;
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      gate.complete();
+      if (identical(_packTails[packId], gate.future)) {
+        _packTails.remove(packId);
+      }
+    }
+  }
 
   String _owner(String packId) => 'offline-pack:$packId';
 
