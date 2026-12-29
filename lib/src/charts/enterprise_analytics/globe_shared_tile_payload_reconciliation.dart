@@ -141,8 +141,19 @@ class GlobeSharedTilePayloadReconciler {
               await useRegistry.isPackInUse(manifest.packId)) {
             return;
           }
-          for (final key in staleKeys) {
-            if (await payloads.removeReference(owner, key)) removed++;
+          // Re-read under the pack lock: a concurrent plan replacement may
+          // have made a previously stale key valid since the dry-run scan.
+          final current = await metadata.readManifest(manifest.packId);
+          if (current == null) return;
+          final retained = current.tiles
+              .map((tile) => _payloadKey(current.sourceId, tile))
+              .toSet();
+          final currentKeys = await payloads.listPayloadKeys(owner);
+          for (final key in currentKeys) {
+            if (!retained.contains(key) &&
+                await payloads.removeReference(owner, key)) {
+              removed++;
+            }
           }
         });
       }
@@ -157,6 +168,8 @@ class GlobeSharedTilePayloadReconciler {
           if (useRegistry != null && await useRegistry.isPackInUse(packId)) {
             return;
           }
+          // A pack may have been recreated after the initial owner scan.
+          if (await metadata.readManifest(packId) != null) return;
           orphanOwnersRemoved += await payloads.removeOwner(_owner(packId));
         });
       }
