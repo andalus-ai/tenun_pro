@@ -246,10 +246,11 @@ class GlobeSharedPayloadOfflineTilePackStore
     String packId,
     GlobeTileCoordinate coordinate,
   ) async {
-    final sourceId = await _sourceId(packId);
+    final manifest = await metadata.readManifest(packId);
+    if (manifest == null) return null;
     final reference = await payloads.readReference(
       _owner(packId),
-      _payloadKey(sourceId, coordinate),
+      _payloadKey(manifest.sourceId, coordinate),
     );
     return reference == null ? null : Uint8List.fromList(reference.bytes);
   }
