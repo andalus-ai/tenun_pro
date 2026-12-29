@@ -115,6 +115,10 @@ void main() {
     test('cache and offline pack share one payload without shared deletion', () async {
       final payloads = _SharedPayloadStore();
       final cacheStore = GlobeSharedPayloadTileCacheStore(payloads: payloads);
+      final cache = GlobePersistentTileCache(
+        store: cacheStore,
+        namespace: 'basemap',
+      );
       final metadata = _PackMetadataStore();
       final packStore = GlobeSharedPayloadOfflineTilePackStore(
         metadata: metadata,
@@ -122,13 +126,9 @@ void main() {
       );
       final bytes = Uint8List.fromList([1, 2, 3]);
 
-      await cacheStore.writeAtomically(
-        GlobePersistentTileCacheEntry(
-          key: 'basemap/provider/0/0/0',
-          bytes: bytes,
-          schemaVersion: GlobePersistentTileCache.currentSchemaVersion,
-          createdAt: DateTime.utc(2026),
-        ),
+      await cache.write(
+        'provider/0/0/0',
+        bytes,
       );
       await packStore.saveManifest(manifest('region-pack'));
       await packStore.writeTile('region-pack', tile, bytes);
@@ -136,7 +136,7 @@ void main() {
       expect(payloads.payloads, hasLength(1));
       expect(await packStore.readTile('region-pack', tile), bytes);
       expect(
-        (await cacheStore.read('basemap/provider/0/0/0'))?.bytes,
+        (await cache.read('provider/0/0/0')),
         bytes,
       );
 
@@ -144,7 +144,7 @@ void main() {
       expect(await packStore.readTile('region-pack', tile), isNull);
       expect(payloads.payloads, hasLength(1));
       expect(
-        (await cacheStore.read('basemap/provider/0/0/0'))?.bytes,
+        (await cache.read('provider/0/0/0')),
         bytes,
       );
     });
