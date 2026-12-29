@@ -243,16 +243,21 @@ class GlobeSqliteTilePayloadStore
   Future<int> removeOwner(String ownerId) async {
     _ensureOpen();
     return _transaction(() {
+      final ownedKeys = database.select(
+        'SELECT payload_key FROM globe_tile_payload_owners WHERE owner_id = ?',
+        [ownerId],
+      ).map((row) => row['payload_key'] as String).toList();
       database.execute(
         'DELETE FROM globe_tile_payload_owners WHERE owner_id = ?', [ownerId]);
       final count = database.updatedRows;
-      database.execute('''
-        DELETE FROM globe_tile_payloads
-        WHERE NOT EXISTS (
-          SELECT 1 FROM globe_tile_payload_owners r
-          WHERE r.payload_key = globe_tile_payloads.payload_key
-        )
-      ''');
+      for (final key in ownedKeys) {
+        database.execute('''
+          DELETE FROM globe_tile_payloads
+          WHERE payload_key = ? AND NOT EXISTS (
+            SELECT 1 FROM globe_tile_payload_owners WHERE payload_key = ?
+          )
+        ''', [key, key]);
+      }
       return count;
     });
   }
