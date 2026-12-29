@@ -306,6 +306,19 @@ class GlobeMemoryTileCache implements GlobeTileProvenanceCache {
     return true;
   }
 
+  /// Removes entries whose keys begin with [prefix], preserving other
+  /// namespaces in a shared hot cache.
+  Future<int> removeNamespace(String prefix) async {
+    final keys = _entries.keys
+        .where((key) => key.startsWith(prefix))
+        .toList(growable: false);
+    for (final key in keys) {
+      final removed = _entries.remove(key)!;
+      _residentBytes -= removed.bytes.lengthInBytes;
+    }
+    return keys.length;
+  }
+
   /// Clears all encoded tile bytes.
   Future<void> clear() async {
     _entries.clear();
