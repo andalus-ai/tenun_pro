@@ -1,0 +1,257 @@
+import 'dart:typed_data';
+
+import 'globe_offline_tile_pack.dart';
+import 'globe_persistent_tile_cache.dart';
+
+/// One owner-specific reference to a deduplicated encoded tile payload.
+///
+/// The payload bytes are shared by [payloadKey]; schema and provenance
+/// metadata belong to the reference, not to the shared byte object.
+class GlobeSharedTilePayloadReference {
+  GlobeSharedTilePayloadReference({
+    required this.ownerId,
+    required this.payloadKey,
+    required Uint8List bytes,
+    this.schemaVersion,
+    this.createdAt,
+    this.provenance,
+  }) : bytes = Uint8List.fromList(bytes) {
+    if (ownerId.trim().isEmpty || payloadKey.trim().isEmpty) {
+      throw ArgumentError('Owner and payload keys must not be empty.');
+    }
+  }
+
+  final String ownerId;
+  final String payloadKey;
+  final Uint8List bytes;
+  final int? schemaVersion;
+  final DateTime? createdAt;
+  final GlobeTileProvenance? provenance;
+
+  GlobeSharedTilePayloadReference copy() => GlobeSharedTilePayloadReference(
+        ownerId: ownerId,
+        payloadKey: payloadKey,
+        bytes: bytes,
+        schemaVersion: schemaVersion,
+        createdAt: createdAt,
+        provenance: provenance,
+      );
+}
+
+/// Deduplicating payload backend shared by persistent cache and offline packs.
+///
+/// A backend stores bytes once per [payloadKey] and maintains independent
+/// owner references. Replacing a reference must be atomic. If two owners write
+/// different bytes for the same payload key, the backend must reject the
+/// collision rather than silently serving one owner's content to the other.
+/// Removing an owner/reference may reclaim bytes only after the last reference
+/// is released. Implementations own transactions and cross-process locking.
+abstract interface class GlobeSharedTilePayloadStore {
+  Future<void> writeReference(GlobeSharedTilePayloadReference reference);
+
+  Future<GlobeSharedTilePayloadReference?> readReference(
+    String ownerId,
+    String payloadKey,
+  );
+
+  Future<bool> removeReference(String ownerId, String payloadKey);
+
+  Future<List<String>> listPayloadKeys(String ownerId);
+
+  Future<int> removeOwner(String ownerId);
+
+  /// Enumerates owner ids by prefix for namespace-scoped cache cleanup.
+  Future<List<String>> listOwners(String ownerPrefix);
+}
+
+/// Optional metadata-only persistence boundary for offline pack manifests.
+///
+/// Tile bytes are deliberately absent: [GlobeSharedPayloadOfflineTilePackStore]
+/// keeps them in [GlobeSharedTilePayloadStore].
+abstract interface class GlobeOfflineTilePackMetadataStore {
+  Future<void> saveManifest(GlobeOfflineTilePackManifest manifest);
+
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId);
+
+  Future<List<GlobeOfflineTilePackManifest>> listManifests();
+
+  Future<void> deletePackMetadata(String packId);
+}
+
+/// Persistent cache adapter backed by shared, deduplicated tile payloads.
+///
+/// Cache entries and offline-pack tiles can point at the same payload key.
+/// Cache ownership is per cache key, so clearing a cache namespace releases
+/// only its own references and never deletes an offline pack's reference.
+class GlobeSharedPayloadTileCacheStore
+    implements GlobePersistentTileCacheStore {
+  GlobeSharedPayloadTileCacheStore({required this.payloads});
+
+  final GlobeSharedTilePayloadStore payloads;
+
+  String _owner(String key) => 'tile-cache-entry:$key';
+
+  String _payloadKey(String key) {
+    final parts = key.split('/');
+    if (parts.length < 4) {
+      throw ArgumentError.value(
+        key,
+        'key',
+        'Expected namespace/sourceId/zoom/x/y cache key.',
+      );
+    }
+    return parts.skip(1).join('/');
+  }
+
+  @override
+  Future<GlobePersistentTileCacheEntry?> read(String key) async {
+    final reference = await payloads.readReference(_owner(key), _payloadKey(key));
+    if (reference == null) return null;
+    final schemaVersion = reference.schemaVersion;
+    final createdAt = reference.createdAt;
+    if (schemaVersion == null || createdAt == null) {
+      throw StateError('Shared cache reference is missing cache metadata.');
+    }
+    return GlobePersistentTileCacheEntry(
+      key: key,
+      bytes: reference.bytes,
+      schemaVersion: schemaVersion,
+      createdAt: createdAt,
+      provenance: reference.provenance,
+    );
+  }
+
+  @override
+  Future<void> writeAtomically(GlobePersistentTileCacheEntry entry) =>
+      payloads.writeReference(
+        GlobeSharedTilePayloadReference(
+          ownerId: _owner(entry.key),
+          payloadKey: _payloadKey(entry.key),
+          bytes: entry.bytes,
+          schemaVersion: entry.schemaVersion,
+          createdAt: entry.createdAt,
+          provenance: entry.provenance,
+        ),
+      );
+
+  @override
+  Future<bool> remove(String key) =>
+      payloads.removeReference(_owner(key), _payloadKey(key));
+
+  @override
+  Future<int> clearNamespace(String namespacePrefix) async {
+    final owners = await payloads.listOwners('tile-cache-entry:$namespacePrefix');
+    var removed = 0;
+    for (final owner in owners) {
+      removed += await payloads.removeOwner(owner);
+    }
+    return removed;
+  }
+}
+
+/// Offline-pack store adapter whose tile bytes are shared with persistent
+/// raster cache entries. Pack manifests remain independently persisted.
+///
+/// The metadata store must make manifest replacement durable. Payload
+/// references are written atomically per tile. Pack deletion is idempotent
+/// but spans metadata and payload-reference operations; adapters requiring a
+/// single cross-record transaction should implement both SPIs over one
+/// transactional database.
+class GlobeSharedPayloadOfflineTilePackStore
+    implements GlobeOfflineTilePackCatalog, GlobeOfflineTilePackAtomicWriter,
+        GlobeOfflineTilePackTileReconciler {
+  GlobeSharedPayloadOfflineTilePackStore({
+    required this.metadata,
+    required this.payloads,
+  });
+
+  final GlobeOfflineTilePackMetadataStore metadata;
+  final GlobeSharedTilePayloadStore payloads;
+
+  String _owner(String packId) => 'offline-pack:$packId';
+
+  String _payloadKey(String sourceId, GlobeTileCoordinate coordinate) =>
+      '$sourceId/${coordinate.zoom}/${coordinate.x}/${coordinate.y}';
+
+  Future<String> _sourceId(String packId) async {
+    final manifest = await metadata.readManifest(packId);
+    if (manifest == null) {
+      throw StateError('Offline tile pack "$packId" does not exist.');
+    }
+    return manifest.sourceId;
+  }
+
+  @override
+  Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) =>
+      metadata.saveManifest(manifest);
+
+  @override
+  Future<GlobeOfflineTilePackManifest?> readManifest(String packId) =>
+      metadata.readManifest(packId);
+
+  @override
+  Future<List<GlobeOfflineTilePackManifest>> listManifests() =>
+      metadata.listManifests();
+
+  @override
+  Future<void> writeTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  ) async {
+    final sourceId = await _sourceId(packId);
+    await payloads.writeReference(
+      GlobeSharedTilePayloadReference(
+        ownerId: _owner(packId),
+        payloadKey: _payloadKey(sourceId, coordinate),
+        bytes: bytes,
+      ),
+    );
+  }
+
+  @override
+  Future<void> writeTileAtomically(
+    String packId,
+    GlobeTileCoordinate coordinate,
+    Uint8List bytes,
+  ) => writeTile(packId, coordinate, bytes);
+
+  @override
+  Future<Uint8List?> readTile(
+    String packId,
+    GlobeTileCoordinate coordinate,
+  ) async {
+    final sourceId = await _sourceId(packId);
+    final reference = await payloads.readReference(
+      _owner(packId),
+      _payloadKey(sourceId, coordinate),
+    );
+    return reference == null ? null : Uint8List.fromList(reference.bytes);
+  }
+
+  @override
+  Future<void> deletePack(String packId) async {
+    await metadata.deletePackMetadata(packId);
+    await payloads.removeOwner(_owner(packId));
+  }
+
+  @override
+  Future<int> removeUnreferencedTiles(
+    String packId,
+    Set<GlobeTileCoordinate> retainedTiles,
+  ) async {
+    final sourceId = await _sourceId(packId);
+    final retained = retainedTiles
+        .map((tile) => _payloadKey(sourceId, tile))
+        .toSet();
+    final existing = await payloads.listPayloadKeys(_owner(packId));
+    var removed = 0;
+    for (final key in existing) {
+      if (!retained.contains(key) &&
+          await payloads.removeReference(_owner(packId), key)) {
+        removed++;
+      }
+    }
+    return removed;
+  }
+}
