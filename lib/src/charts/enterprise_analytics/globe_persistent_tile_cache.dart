@@ -81,7 +81,7 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   }) {
     if (namespace.trim().isEmpty ||
         namespace.contains('/') ||
-        namespace.contains(r'\\')) {
+        namespace.contains(String.fromCharCode(92))) {
       throw ArgumentError.value(
         namespace,
         'namespace',
@@ -103,8 +103,9 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
     String key,
     Future<T> Function() operation,
   ) async {
-    final clearGate = _clearGate;
-    if (clearGate != null) await clearGate.future;
+    while (_clearGate case final clearGate?) {
+      await clearGate.future;
+    }
 
     final previous = _keyTails[key] ?? Future<void>.value();
     final result = previous.then<T>((_) => operation());
