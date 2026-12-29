@@ -96,12 +96,15 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   final String namespace;
   final GlobeMemoryTileCache? memoryCache;
   final Map<String, Future<void>> _keyTails = {};
+  Completer<void>? _clearGate;
 
   /// Serializes operations for the same key without blocking unrelated tiles.
   Future<T> _serializeKey<T>(
     String key,
     Future<T> Function() operation,
-  ) {
+  ) async {
+    final clearGate = _clearGate;
+    if (clearGate != null) await clearGate.future;
     final previous = _keyTails[key] ?? Future<void>.value();
     final result = previous.then<T>((_) => operation());
     final tail = result.then<void>(
@@ -186,9 +189,19 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
 
   /// Clears only this cache namespace from durable and hot storage.
   Future<int> clear() async {
-    final prefix = '$namespace/';
-    final removed = await store.clearNamespace(prefix);
-    await memoryCache?.removeNamespace(prefix);
-    return removed;
+    final activeClear = _clearGate;
+    if (activeClear != null) await activeClear.future;
+    final gate = Completer<void>();
+    _clearGate = gate;
+    try {
+      await Future.wait<void>(_keyTails.values);
+      final prefix = '$namespace/';
+      final removed = await store.clearNamespace(prefix);
+      await memoryCache?.removeNamespace(prefix);
+      return removed;
+    } finally {
+      if (identical(_clearGate, gate)) _clearGate = null;
+      gate.complete();
+    }
   }
 }
