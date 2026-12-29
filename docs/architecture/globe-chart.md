@@ -130,7 +130,10 @@ durable operations, not one cross-record transaction; deletion is idempotent,
 but a crash between those operations may leave reclaimable orphan references.
 Applications requiring atomic metadata-plus-reference updates should implement
 the SPIs over one transactional database. The shared payload backend must
-coordinate owners across all cache and pack adapter instances/processes.
+coordinate owners across all cache and pack adapter instances/processes. The
+offline-pack adapter also implements a per-pack FIFO operation coordinator for
+callers sharing that adapter instance; cross-instance/process exclusion still
+requires a shared durable coordinator at the application storage layer.
 
 This is an opt-in adapter path. Existing cache and offline-pack stores remain
 compatible and need not migrate. The shared store does not merge cache
