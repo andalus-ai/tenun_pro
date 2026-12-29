@@ -103,7 +103,8 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
     String key,
     Future<T> Function() operation,
   ) async {
-    while (_clearGate case final clearGate?) {
+    while (_clearGate != null) {
+      final clearGate = _clearGate!;
       await clearGate.future;
     }
 
