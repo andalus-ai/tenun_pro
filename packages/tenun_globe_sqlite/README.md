@@ -1,0 +1,63 @@
+# tenun_globe_sqlite
+
+SQLite persistence adapter for shared globe tile payload contracts in
+[Tenun Pro](https://github.com/andalus-ai/tenun_pro).
+
+## Scope
+
+Implements `GlobeSharedTilePayloadStore` and
+`GlobeSharedTilePayloadMaintenanceStore`. It is a separate Dart package
+inside this repository; the root `tenun_pro` package does not depend on it.
+
+## Usage
+
+```dart
+import 'package:tenun_globe_sqlite/tenun_globe_sqlite.dart';
+import 'package:tenun_pro/tenun_pro.dart';
+
+final payloadStore =
+    GlobeSqliteTilePayloadStore.open('/data/tiles.sqlite');
+final cacheStore = GlobeSharedPayloadTileCacheStore(payloads: payloadStore);
+
+// Also supply payloadStore to GlobeSharedPayloadOfflineTilePackStore.
+// Close payloadStore when its owning feature/application shuts down.
+```
+
+The database file's parent directory must already exist. The default opener
+enables foreign keys, WAL journaling, FULL synchronous durability, and a
+5-second busy timeout.
+
+## Transaction guarantees
+
+- One physical BLOB row exists per payload key; owners have independent rows.
+- A key collision with different bytes is rejected.
+- Reference insertion/metadata replacement is one `BEGIN IMMEDIATE` transaction.
+- Reference removal and last-owner payload reclamation are atomic.
+- Garbage collection rechecks zero owners and deletes in the same transaction.
+- SQLite serializes writers across connections. A committed operation is
+  durable according to SQLite and the host filesystem's guarantees.
+- Schema version uses `PRAGMA user_version`; unknown newer versions fail closed.
+
+Audit enumeration is diagnostic rather than a single snapshot. Collection itself
+is transactional.
+
+## Runtime considerations
+
+The adapter calls synchronous `package:sqlite3` APIs. Keep it off a latency-
+sensitive Flutter UI isolate by hosting it in a worker isolate. Do not share a
+Database object across isolates.
+
+This release targets native file databases. The sqlite3 package supports
+WebAssembly too, but web hosts must provide their WASM module and virtual
+filesystem and should use a dedicated web opener.
+
+## Validation
+
+From this directory:
+
+```sh
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+dart analyze --fatal-infos
+flutter test
+```
