@@ -1,0 +1,6 @@
+## 0.1.0
+
+- Add transactional SQLite persistence for shared globe tile payloads.
+- Add owner-reference management and atomic last-owner reclamation.
+- Add payload inventory, integrity-audit support, and transactional garbage collection.
+- Add durable reopen, collision, metadata, and cleanup tests.
