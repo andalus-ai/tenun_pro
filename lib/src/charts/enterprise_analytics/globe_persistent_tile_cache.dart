@@ -81,7 +81,7 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   }) {
     if (namespace.trim().isEmpty ||
         namespace.contains('/') ||
-        namespace.contains(r'\')) {
+        namespace.contains(r'\\')) {
       throw ArgumentError.value(
         namespace,
         'namespace',
@@ -105,6 +105,7 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   ) async {
     final clearGate = _clearGate;
     if (clearGate != null) await clearGate.future;
+
     final previous = _keyTails[key] ?? Future<void>.value();
     final result = previous.then<T>((_) => operation());
     final tail = result.then<void>(
@@ -133,38 +134,38 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   Future<GlobeTileLoadResult?> readTileEntry(String key) {
     final storageKey = _storageKey(key);
     return _serializeKey(storageKey, () async {
-        final hot = await memoryCache?.readTileEntry(storageKey);
-        if (hot != null) return hot;
+      final hot = await memoryCache?.readTileEntry(storageKey);
+      if (hot != null) return hot;
 
-        final persisted = await store.read(storageKey);
-        if (persisted == null) return null;
-        if (persisted.schemaVersion > currentSchemaVersion) return null;
-        if (persisted.schemaVersion < currentSchemaVersion) {
-          await store.remove(storageKey);
-          return null;
-        }
-        if (persisted.key != storageKey) {
-          throw StateError('Persistent tile cache returned a mismatched key.');
-        }
+      final persisted = await store.read(storageKey);
+      if (persisted == null) return null;
+      if (persisted.schemaVersion > currentSchemaVersion) return null;
+      if (persisted.schemaVersion < currentSchemaVersion) {
+        await store.remove(storageKey);
+        return null;
+      }
+      if (persisted.key != storageKey) {
+        throw StateError('Persistent tile cache returned a mismatched key.');
+      }
 
-        final result = GlobeTileLoadResult(
-          bytes: persisted.bytes,
-          provenance: persisted.provenance,
-        );
-        await memoryCache?.writeTileEntry(storageKey, result);
-        return result.copy();
-      });
-    }
+      final result = GlobeTileLoadResult(
+        bytes: persisted.bytes,
+        provenance: persisted.provenance,
+      );
+      await memoryCache?.writeTileEntry(storageKey, result);
+      return result.copy();
+    });
+  }
 
-    @override
-    Future<void> write(String key, Uint8List bytes) async {
-      await writeTileEntry(key, GlobeTileLoadResult(bytes: bytes));
-    }
+  @override
+  Future<void> write(String key, Uint8List bytes) async {
+    await writeTileEntry(key, GlobeTileLoadResult(bytes: bytes));
+  }
 
-    @override
-    Future<void> writeTileEntry(String key, GlobeTileLoadResult result) {
-      final storageKey = _storageKey(key);
-      return _serializeKey(storageKey, () async {
+  @override
+  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) {
+    final storageKey = _storageKey(key);
+    return _serializeKey(storageKey, () async {
       final entry = GlobePersistentTileCacheEntry(
         key: storageKey,
         bytes: result.bytes,
@@ -181,9 +182,9 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   Future<bool> remove(String key) {
     final storageKey = _storageKey(key);
     return _serializeKey(storageKey, () async {
-        final removed = await store.remove(storageKey);
-        final hotRemoved = await memoryCache?.remove(storageKey) ?? false;
-        return removed || hotRemoved;
+      final removed = await store.remove(storageKey);
+      final hotRemoved = await memoryCache?.remove(storageKey) ?? false;
+      return removed || hotRemoved;
     });
   }
 
@@ -191,6 +192,7 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   Future<int> clear() async {
     final activeClear = _clearGate;
     if (activeClear != null) await activeClear.future;
+
     final gate = Completer<void>();
     _clearGate = gate;
     try {
