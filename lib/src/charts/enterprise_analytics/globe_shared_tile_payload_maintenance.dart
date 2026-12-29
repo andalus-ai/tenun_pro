@@ -24,6 +24,9 @@ abstract interface class GlobeSharedTilePayloadMaintenanceStore
   /// Enumerates every physical payload key in the store's managed namespace.
   Future<List<String>> listAllPayloadKeys();
 
+  /// Enumerates every owner, including owners with missing physical payloads.
+  Future<List<String>> listAllOwners();
+
   /// Enumerates owners that currently reference [payloadKey].
   Future<List<String>> listOwnersForPayload(String payloadKey);
 
@@ -127,7 +130,19 @@ class GlobeSharedTilePayloadMaintenance {
   /// not a transactionally consistent snapshot unless the adapter guarantees
   /// snapshot isolation for enumeration and reads.
   Future<GlobeSharedTilePayloadAuditReport> audit() async {
-    final keys = (await store.listAllPayloadKeys()).toSet().toList()..sort();
+    final physicalKeys = (await store.listAllPayloadKeys()).toSet();
+    final owners = await store.listAllOwners();
+    final referencedByKey = <String, Set<String>>{};
+    for (final owner in owners) {
+      for (final key in await store.listPayloadKeys(owner)) {
+        referencedByKey.putIfAbsent(key, () => <String>{}).add(owner);
+      }
+    }
+    final keys = <String>{
+      ...physicalKeys,
+      ...referencedByKey.keys,
+    }.toList()
+      ..sort();
     var references = 0;
     var referencedBytes = 0;
     var uniqueBytes = 0;
@@ -136,13 +151,17 @@ class GlobeSharedTilePayloadMaintenance {
     final entries = <GlobeSharedTilePayloadIntegrityEntry>[];
 
     for (final key in keys) {
-      final owners = (await store.listOwnersForPayload(key)).toSet().toList()
-        ..sort();
+      final keyOwners = (await store.listOwnersForPayload(key)).toSet()
+        ..addAll(referencedByKey[key] ?? const <String>{});
+      final sortedOwners = keyOwners.toList()..sort();
       final bytes = await store.readPayload(key);
       if (bytes == null) {
+        for (final owner in sortedOwners) {
+          if (await store.readReference(owner, key) != null) references++;
+        }
         entries.add(GlobeSharedTilePayloadIntegrityEntry(
           payloadKey: key,
-          ownerCount: owners.length,
+          ownerCount: sortedOwners.length,
           byteLength: 0,
           digest: '',
           consistentAcrossOwners: false,
@@ -153,13 +172,13 @@ class GlobeSharedTilePayloadMaintenance {
 
       final fingerprint = digest.digest(bytes);
       uniqueBytes += bytes.length;
-      if (owners.isEmpty) {
+      if (sortedOwners.isEmpty) {
         unreferencedCount++;
         unreferencedBytes += bytes.length;
       }
 
       var consistent = true;
-      for (final owner in owners) {
+      for (final owner in sortedOwners) {
         final reference = await store.readReference(owner, key);
         if (reference == null) {
           consistent = false;
@@ -175,7 +194,7 @@ class GlobeSharedTilePayloadMaintenance {
 
       entries.add(GlobeSharedTilePayloadIntegrityEntry(
         payloadKey: key,
-        ownerCount: owners.length,
+        ownerCount: sortedOwners.length,
         byteLength: bytes.length,
         digest: '$fingerprint',
         consistentAcrossOwners: consistent,
