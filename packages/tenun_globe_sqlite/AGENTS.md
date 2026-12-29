@@ -1,0 +1,23 @@
+# tenun_globe_sqlite package guidance
+
+## Ownership and boundaries
+- This nested directory is an independently versioned Dart package.
+- It owns the SQLite adapter for Tenun Pro's shared globe payload SPI.
+- The root `tenun_pro` package must never depend on this adapter or on SQLite.
+- Depend only on the public `tenun_pro` API and `sqlite3`; do not import root-package
+  implementation files by relative path.
+
+## Persistence invariants
+- Keep payload bytes deduplicated by payload key.
+- Keep provenance and schema metadata on owner references.
+- Reject same-key/different-byte writes.
+- Make reference replacement, owner removal, last-reference reclamation, and
+  zero-reference garbage collection transactional.
+- Never delete based only on a stale audit result.
+- Version schema changes and fail closed on a newer unknown schema.
+- Preserve crash consistency through SQLite transactions and documented
+  durability settings.
+
+## Validation
+Run package-local `flutter pub get`, `dart format --output=none
+--set-exit-if-changed .`, `dart analyze --fatal-infos`, and `flutter test`.
