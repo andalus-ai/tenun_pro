@@ -358,6 +358,35 @@ metadata (such as task labels, global priority, and retry-after policy) outside
 the tile-pack journal. Tenun deliberately does not own a background scheduler,
 OS task API, network policy, or cross-pack global concurrency limit.
 
+
+### Shared payload reconciliation and garbage-collection safety
+
+When persistent cache entries and offline packs share one payload backend,
+applications can run `GlobeSharedTilePayloadReconciler` to compare offline-pack
+owner references with the durable manifest catalog. The default operation is
+a read-only dry run. Its report separates stale references (stored for tiles
+outside the manifest), missing references (manifest tiles without a payload
+reference), and orphan pack owners (references whose manifest no longer
+exists).
+
+Applying a reconciliation removes stale references only for known packs. It
+does not fetch missing tiles, modify cache owners, or remove unknown pack
+owners by default. Orphan owner removal requires the explicit
+`removeOrphanedPackOwners: true` policy. If the pack store also implements
+`GlobeOfflineTilePackUseRegistry`, active packs are protected while changes
+are applied. Mutations are serialized through the pack operation coordinator.
+
+Removing a reference does not necessarily delete its encoded bytes: the shared
+backend must retain bytes while any owner still references them and may reclaim
+them only after the final reference is removed. Reconciliation is a point-in-time
+inventory, not a global transaction across manifests and payload references.
+Durable adapters must provide atomic reference operations and cross-process
+coordination; applications should serialize reconciliation against pack
+creation/deletion when their adapter cannot do so. Run a dry run, inspect the
+report, then explicitly apply an approved cleanup. Cache owners are independent
+and are intentionally outside this pack-manifest reconciliation process.
+
+
 ## Decoded image ownership
 
 `GlobeRasterImageCache` decodes repository bytes into Flutter images and
@@ -547,3 +576,29 @@ key, so a successful fallback can satisfy later reads without repeating the
 request. Applications must still obey each provider's licensing terms for
 cached/offline use and should display the cached entry's attribution, not
 the failover pool's aggregate attribution, when provenance is available.
+
+
+### Shared payload integrity, accounting, and garbage collection
+
+Adapters that support `GlobeSharedTilePayloadMaintenanceStore` can expose a
+complete payload inventory, owner index, physical-byte reads, and atomic
+zero-reference collection. `GlobeSharedTilePayloadMaintenance.audit()`
+produces a point-in-time report containing unique physical bytes, bytes counted
+per owner reference, unreferenced payload bytes, and per-payload digest and
+owner-consistency diagnostics. The digest algorithm is injected by the host;
+Tenun does not impose a cryptography dependency.
+
+The audit also compares owner indexes with physical payload inventory, so a
+reference to a missing physical payload is reported as inconsistent. The
+report is diagnostic rather than a repair instruction: it does not rewrite
+references or delete data. Snapshot consistency depends on the adapter.
+
+Garbage collection is a separate operation and defaults to dry-run. Applying
+collection delegates to the backend, which must re-check the reference count
+atomically with deletion. A preceding audit is never sufficient authorization
+to delete a payload because another owner may acquire it after the scan.
+Adapters must make reference creation/removal and zero-reference collection
+transactionally compatible, and should make collection resumable and
+idempotent across process interruption. The optional maximum payload count
+bounds each maintenance pass.
+
