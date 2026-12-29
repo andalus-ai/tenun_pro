@@ -43,8 +43,8 @@ class GlobeSharedTilePayloadReference {
 ///
 /// A backend stores bytes once per [payloadKey] and maintains independent
 /// owner references. Replacing one owner/payload reference must be atomic.
-/// If two owners write
-/// different bytes for the same payload key, the backend must reject the
+/// If two owners write different bytes for the same payload key, the backend
+/// must reject the
 /// collision rather than silently serving one owner's content to the other.
 /// Removing an owner/reference may reclaim bytes only after the last reference
 /// is released. Implementations own transactions and cross-process locking.
@@ -226,12 +226,12 @@ class GlobeSharedPayloadOfflineTilePackStore
   String _payloadKey(String sourceId, GlobeTileCoordinate coordinate) =>
       '$sourceId/${coordinate.zoom}/${coordinate.x}/${coordinate.y}';
 
-  Future<String> _sourceId(String packId) async {
+  Future<GlobeOfflineTilePackManifest> _manifest(String packId) async {
     final manifest = await metadata.readManifest(packId);
     if (manifest == null) {
       throw StateError('Offline tile pack "$packId" does not exist.');
     }
-    return manifest.sourceId;
+    return manifest;
   }
 
   @override
@@ -252,11 +252,18 @@ class GlobeSharedPayloadOfflineTilePackStore
     GlobeTileCoordinate coordinate,
     Uint8List bytes,
   ) async {
-    final sourceId = await _sourceId(packId);
+    final manifest = await _manifest(packId);
+    if (!manifest.tiles.contains(coordinate)) {
+      throw ArgumentError.value(
+        coordinate,
+        'coordinate',
+        'Tile is not part of the offline pack manifest.',
+      );
+    }
     await payloads.writeReference(
       GlobeSharedTilePayloadReference(
         ownerId: _owner(packId),
-        payloadKey: _payloadKey(sourceId, coordinate),
+        payloadKey: _payloadKey(manifest.sourceId, coordinate),
         bytes: bytes,
       ),
     );
@@ -275,7 +282,7 @@ class GlobeSharedPayloadOfflineTilePackStore
     GlobeTileCoordinate coordinate,
   ) async {
     final manifest = await metadata.readManifest(packId);
-    if (manifest == null) return null;
+    if (manifest == null || !manifest.tiles.contains(coordinate)) return null;
     final reference = await payloads.readReference(
       _owner(packId),
       _payloadKey(manifest.sourceId, coordinate),
@@ -294,9 +301,9 @@ class GlobeSharedPayloadOfflineTilePackStore
     String packId,
     Set<GlobeTileCoordinate> retainedTiles,
   ) async {
-    final sourceId = await _sourceId(packId);
+    final manifest = await _manifest(packId);
     final retained = retainedTiles
-        .map((tile) => _payloadKey(sourceId, tile))
+        .map((tile) => _payloadKey(manifest.sourceId, tile))
         .toSet();
     final existing = await payloads.listPayloadKeys(_owner(packId));
     var removed = 0;
