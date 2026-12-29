@@ -21,3 +21,5 @@ export 'enterprise_analytics/globe_offline_tile_pack_scheduling.dart';
 export 'enterprise_analytics/globe_offline_tile_pack_lifecycle.dart';
 
 export 'enterprise_analytics/globe_tile_source_failover.dart';
+
+export 'enterprise_analytics/globe_shared_tile_payload_store.dart';
