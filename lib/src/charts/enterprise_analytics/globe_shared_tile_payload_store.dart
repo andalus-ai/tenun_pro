@@ -85,15 +85,34 @@ abstract interface class GlobeOfflineTilePackMetadataStore {
 /// only its own references and never deletes an offline pack's reference.
 class GlobeSharedPayloadTileCacheStore
     implements GlobePersistentTileCacheStore {
-  GlobeSharedPayloadTileCacheStore({required this.payloads});
+  GlobeSharedPayloadTileCacheStore({
+    required this.payloads,
+    this.payloadKeyResolver,
+  });
 
   final GlobeSharedTilePayloadStore payloads;
 
+  /// Overrides the default source-id/XYZ-coordinate identity mapping.
+  /// Include style, pixel ratio, or other byte-affecting variants when they
+  /// are not already represented by the source id.
+
   String _owner(String key) => 'tile-cache-entry:$key';
 
+  final String Function(String key)? payloadKeyResolver;
+
   String _payloadKey(String key) {
+    final resolved = payloadKeyResolver?.call(key);
+    if (resolved != null) {
+      if (resolved.trim().isEmpty) {
+        throw ArgumentError.value(resolved, 'payloadKeyResolver');
+      }
+      return resolved;
+    }
     final parts = key.split('/');
-    if (parts.length < 4) {
+    if (parts.length < 5 ||
+        int.tryParse(parts[parts.length - 3]) == null ||
+        int.tryParse(parts[parts.length - 2]) == null ||
+        int.tryParse(parts.last) == null) {
       throw ArgumentError.value(
         key,
         'key',
