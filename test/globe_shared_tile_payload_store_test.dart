@@ -177,6 +177,28 @@ void main() {
       expect(payloads.payloads, hasLength(1));
     });
 
+    test('pack operation coordinator serializes and releases after errors', () async {
+      final payloads = _SharedPayloadStore();
+      final packStore = GlobeSharedPayloadOfflineTilePackStore(
+        metadata: _PackMetadataStore(),
+        payloads: payloads,
+      );
+      final order = <String>[];
+      final first = packStore.runExclusive('pack', () async {
+        order.add('first-start');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        order.add('first-end');
+        throw StateError('expected');
+      });
+      final second = packStore.runExclusive('pack', () async {
+        order.add('second');
+      });
+
+      await expectLater(first, throwsStateError);
+      await second;
+      expect(order, ['first-start', 'first-end', 'second']);
+    });
+
     test('rejects different bytes for an already shared payload key', () async {
       final payloads = _SharedPayloadStore();
       final cacheStore = GlobeSharedPayloadTileCacheStore(payloads: payloads);
