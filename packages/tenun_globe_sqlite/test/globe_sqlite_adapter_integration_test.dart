@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart';
 import 'package:tenun_pro/tenun_pro.dart';
 import 'package:tenun_globe_sqlite/tenun_globe_sqlite.dart';
 
@@ -19,9 +18,7 @@ void main() {
     late GlobeSqliteTilePayloadStore store;
 
     setUp(() {
-      store = GlobeSqliteTilePayloadStore(
-        sqlite3.openInMemory(),
-      );
+      store = GlobeSqliteTilePayloadStore.open(':memory:');
     });
 
     tearDown(() => store.close());
