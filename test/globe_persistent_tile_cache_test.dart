@@ -90,7 +90,7 @@ void main() {
       store.entries[oldKey] = GlobePersistentTileCacheEntry(
         key: oldKey,
         bytes: Uint8List.fromList([1]),
-        schemaVersion: 0 + 1, // replaced below to exercise the legacy path
+        schemaVersion: 0,
         createdAt: DateTime.utc(2025),
       );
       // Version zero is not constructible by design; a future schema is
