@@ -84,7 +84,7 @@ and older entries are invalidated as misses; entries from a newer schema are
 preserved but not read by an older app, avoiding destructive downgrade
 behavior. Change the namespace when provider/style/pixel-ratio configuration
 makes old bytes incompatible. Namespace clearing is scoped in both durable
-and hot storage.
+and hot storage. The optional hot tier is local to one cache instance; when multiple instances share a durable store, applications must invalidate their hot tiers after external mutations or omit the hot tier where cross-instance freshness is required.
 
 Persistent raster cache and explicit offline packs remain separate concepts.
 The cache is a replaceable performance layer; offline packs are user-managed,
