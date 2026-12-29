@@ -87,7 +87,7 @@ makes old bytes incompatible. Namespace clearing is scoped in both durable
 and hot storage. The optional hot tier is local to one cache instance. When
 multiple instances share a durable store, applications must invalidate their
 hot tiers after external mutations or omit the hot tier where cross-instance
-freshness is required.
+freshness is required. Operations through one cache instance are serialized; the store adapter must make reads, atomic writes, removals, and namespace clears safe across separate instances and processes.
 
 Persistent raster cache and explicit offline packs remain separate concepts.
 The cache is a replaceable performance layer; offline packs are user-managed,
