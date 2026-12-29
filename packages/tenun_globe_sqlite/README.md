@@ -9,6 +9,23 @@ Implements `GlobeSharedTilePayloadStore` and
 `GlobeSharedTilePayloadMaintenanceStore`. It is a separate Dart package
 inside this repository; the root `tenun_pro` package does not depend on it.
 
+## Installation
+
+Because this adapter currently lives as a package within the Tenun Pro
+repository, consume it through a Git dependency with the package subdirectory:
+
+```yaml
+dependencies:
+  tenun_globe_sqlite:
+    git:
+      url: https://github.com/andalus-ai/tenun_pro.git
+      path: packages/tenun_globe_sqlite
+```
+
+The adapter pins the Tenun Pro source revision that introduced the shared
+payload SPI. Update that pin when consuming a later compatible Tenun Pro
+release.
+
 ## Usage
 
 ```dart
