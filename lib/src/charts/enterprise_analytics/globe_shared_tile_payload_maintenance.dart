@@ -157,7 +157,11 @@ class GlobeSharedTilePayloadMaintenance {
       final bytes = await store.readPayload(key);
       if (bytes == null) {
         for (final owner in sortedOwners) {
-          if (await store.readReference(owner, key) != null) references++;
+          final reference = await store.readReference(owner, key);
+          if (reference != null) {
+            references++;
+            referencedBytes += reference.bytes.length;
+          }
         }
         entries.add(GlobeSharedTilePayloadIntegrityEntry(
           payloadKey: key,
