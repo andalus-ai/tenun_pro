@@ -114,8 +114,7 @@ void main() {
         schemaVersion: 0,
         createdAt: DateTime.utc(2025),
       );
-      // Version zero is not constructible by design; a future schema is
-      // safely ignored and retained by older application versions.
+      // Version zero is a legacy entry; future schemas are retained but ignored.
       final futureKey = 'app/tiles/1/0/0';
       store.entries[futureKey] = GlobePersistentTileCacheEntry(
         key: futureKey,
@@ -124,6 +123,8 @@ void main() {
         createdAt: DateTime.utc(2025),
       );
 
+      expect(await cache.read('tiles/0/0/0'), isNull);
+      expect(store.entries, isNot(contains(oldKey)));
       expect(await cache.read('tiles/1/0/0'), isNull);
       expect(store.entries, contains(futureKey));
     });
