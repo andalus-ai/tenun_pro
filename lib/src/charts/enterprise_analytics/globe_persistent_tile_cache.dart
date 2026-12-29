@@ -95,16 +95,23 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   final GlobePersistentTileCacheStore store;
   final String namespace;
   final GlobeMemoryTileCache? memoryCache;
-  Future<void> _operationTail = Future<void>.value();
+  final Map<String, Future<void>> _keyTails = {};
 
-  /// Serializes mutations and reads within this cache instance. Durable
-  /// adapters still coordinate separate cache instances sharing one store.
-  Future<T> _serialize<T>(Future<T> Function() operation) {
-    final result = _operationTail.then<T>((_) => operation());
-    _operationTail = result.then<void>(
+  /// Serializes operations for the same key without blocking unrelated tiles.
+  Future<T> _serializeKey<T>(
+    String key,
+    Future<T> Function() operation,
+  ) {
+    final previous = _keyTails[key] ?? Future<void>.value();
+    final result = previous.then<T>((_) => operation());
+    final tail = result.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {},
     );
+    _keyTails[key] = tail;
+    tail.whenComplete(() {
+      if (identical(_keyTails[key], tail)) _keyTails.remove(key);
+    });
     return result;
   }
 
@@ -120,9 +127,9 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
       (await readTileEntry(key))?.bytes;
 
   @override
-  Future<GlobeTileLoadResult?> readTileEntry(String key) =>
-      _serialize(() async {
+  Future<GlobeTileLoadResult?> readTileEntry(String key) {
     final storageKey = _storageKey(key);
+    return _serializeKey(storageKey, () async {
     final hot = await memoryCache?.readTileEntry(storageKey);
     if (hot != null) return hot;
 
@@ -143,7 +150,8 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
     );
     await memoryCache?.writeTileEntry(storageKey, result);
     return result.copy();
-  });
+    });
+  }
 
   @override
   Future<void> write(String key, Uint8List bytes) async {
@@ -151,9 +159,9 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   }
 
   @override
-  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) =>
-      _serialize(() async {
+  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) {
     final storageKey = _storageKey(key);
+    return _serializeKey(storageKey, () async {
     final entry = GlobePersistentTileCacheEntry(
       key: storageKey,
       bytes: result.bytes,
@@ -163,21 +171,24 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
     );
     await store.writeAtomically(entry);
     await memoryCache?.writeTileEntry(storageKey, result);
-  });
+    });
+  }
 
   /// Removes an entry from durable storage and the optional hot tier.
-  Future<bool> remove(String key) => _serialize(() async {
-        final storageKey = _storageKey(key);
+  Future<bool> remove(String key) {
+    final storageKey = _storageKey(key);
+    return _serializeKey(storageKey, () async {
         final removed = await store.remove(storageKey);
         final hotRemoved = await memoryCache?.remove(storageKey) ?? false;
         return removed || hotRemoved;
-      });
+    });
+  }
 
   /// Clears only this cache namespace from durable and hot storage.
-  Future<int> clear() => _serialize(() async {
-        final prefix = '$namespace/';
-        final removed = await store.clearNamespace(prefix);
-        await memoryCache?.removeNamespace(prefix);
-        return removed;
-      });
+  Future<int> clear() async {
+    final prefix = '$namespace/';
+    final removed = await store.clearNamespace(prefix);
+    await memoryCache?.removeNamespace(prefix);
+    return removed;
+  }
 }
