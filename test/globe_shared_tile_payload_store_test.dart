@@ -149,6 +149,23 @@ void main() {
       );
     });
 
+    test('offline pack adapter rejects coordinates outside its manifest', () async {
+      final payloads = _SharedPayloadStore();
+      final packStore = GlobeSharedPayloadOfflineTilePackStore(
+        metadata: _PackMetadataStore(),
+        payloads: payloads,
+      );
+      await packStore.saveManifest(manifest('bounded-pack'));
+      const outside = GlobeTileCoordinate(zoom: 1, x: 0, y: 0);
+
+      await expectLater(
+        packStore.writeTile('bounded-pack', outside, Uint8List.fromList([1])),
+        throwsArgumentError,
+      );
+      expect(await packStore.readTile('bounded-pack', outside), isNull);
+      expect(payloads.payloads, isEmpty);
+    });
+
     test('namespace clear releases only matching cache references', () async {
       final payloads = _SharedPayloadStore();
       final cacheStore = GlobeSharedPayloadTileCacheStore(payloads: payloads);
