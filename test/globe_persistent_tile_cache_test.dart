@@ -80,6 +80,27 @@ void main() {
       expect(await staging.read('tiles/0/0/0'), [2]);
     });
 
+    test('namespace clear preserves other hot-cache entries', () async {
+      final store = _MemoryPersistentStore();
+      final hot = GlobeMemoryTileCache();
+      final production = GlobePersistentTileCache(
+        store: store,
+        namespace: 'production',
+        memoryCache: hot,
+      );
+      final staging = GlobePersistentTileCache(
+        store: store,
+        namespace: 'staging',
+        memoryCache: hot,
+      );
+      await production.write('tiles/0/0/0', Uint8List.fromList([1]));
+      await staging.write('tiles/0/0/0', Uint8List.fromList([2]));
+
+      expect(await production.clear(), 1);
+      expect(await hot.read('production/tiles/0/0/0'), isNull);
+      expect(await staging.read('tiles/0/0/0'), [2]);
+    });
+
     test('older schema is invalidated; newer schema is preserved', () async {
       final store = _MemoryPersistentStore();
       final cache = GlobePersistentTileCache(
