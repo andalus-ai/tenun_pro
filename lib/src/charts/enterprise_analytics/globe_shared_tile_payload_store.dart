@@ -95,10 +95,9 @@ class GlobeSharedPayloadTileCacheStore
   /// Overrides the default source-id/XYZ-coordinate identity mapping.
   /// Include style, pixel ratio, or other byte-affecting variants when they
   /// are not already represented by the source id.
+  final String Function(String key)? payloadKeyResolver;
 
   String _owner(String key) => 'tile-cache-entry:$key';
-
-  final String Function(String key)? payloadKeyResolver;
 
   String _payloadKey(String key) {
     final resolved = payloadKeyResolver?.call(key);
@@ -124,7 +123,10 @@ class GlobeSharedPayloadTileCacheStore
 
   @override
   Future<GlobePersistentTileCacheEntry?> read(String key) async {
-    final reference = await payloads.readReference(_owner(key), _payloadKey(key));
+    final reference = await payloads.readReference(
+      _owner(key),
+      _payloadKey(key),
+    );
     if (reference == null) return null;
     final schemaVersion = reference.schemaVersion;
     final createdAt = reference.createdAt;
@@ -159,7 +161,9 @@ class GlobeSharedPayloadTileCacheStore
 
   @override
   Future<int> clearNamespace(String namespacePrefix) async {
-    final owners = await payloads.listOwners('tile-cache-entry:$namespacePrefix');
+    final owners = await payloads.listOwners(
+      'tile-cache-entry:$namespacePrefix',
+    );
     var removed = 0;
     for (final owner in owners) {
       removed += await payloads.removeOwner(owner);
@@ -177,7 +181,9 @@ class GlobeSharedPayloadTileCacheStore
 /// single cross-record transaction should implement both SPIs over one
 /// transactional database.
 class GlobeSharedPayloadOfflineTilePackStore
-    implements GlobeOfflineTilePackCatalog, GlobeOfflineTilePackAtomicWriter,
+    implements
+        GlobeOfflineTilePackCatalog,
+        GlobeOfflineTilePackAtomicWriter,
         GlobeOfflineTilePackTileReconciler {
   GlobeSharedPayloadOfflineTilePackStore({
     required this.metadata,
