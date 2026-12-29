@@ -120,7 +120,8 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
       (await readTileEntry(key))?.bytes;
 
   @override
-  Future<GlobeTileLoadResult?> readTileEntry(String key) =>\n      _serialize(() async {
+  Future<GlobeTileLoadResult?> readTileEntry(String key) =>
+      _serialize(() async {
     final storageKey = _storageKey(key);
     final hot = await memoryCache?.readTileEntry(storageKey);
     if (hot != null) return hot;
@@ -150,7 +151,8 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   }
 
   @override
-  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) =>\n      _serialize(() async {
+  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) =>
+      _serialize(() async {
     final storageKey = _storageKey(key);
     final entry = GlobePersistentTileCacheEntry(
       key: storageKey,
