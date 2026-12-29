@@ -576,3 +576,29 @@ key, so a successful fallback can satisfy later reads without repeating the
 request. Applications must still obey each provider's licensing terms for
 cached/offline use and should display the cached entry's attribution, not
 the failover pool's aggregate attribution, when provenance is available.
+
+
+### Shared payload integrity, accounting, and garbage collection
+
+Adapters that support `GlobeSharedTilePayloadMaintenanceStore` can expose a
+complete payload inventory, owner index, physical-byte reads, and atomic
+zero-reference collection. `GlobeSharedTilePayloadMaintenance.audit()`
+produces a point-in-time report containing unique physical bytes, bytes counted
+per owner reference, unreferenced payload bytes, and per-payload digest and
+owner-consistency diagnostics. The digest algorithm is injected by the host;
+Tenun does not impose a cryptography dependency.
+
+The audit also compares owner indexes with physical payload inventory, so a
+reference to a missing physical payload is reported as inconsistent. The
+report is diagnostic rather than a repair instruction: it does not rewrite
+references or delete data. Snapshot consistency depends on the adapter.
+
+Garbage collection is a separate operation and defaults to dry-run. Applying
+collection delegates to the backend, which must re-check the reference count
+atomically with deletion. A preceding audit is never sufficient authorization
+to delete a payload because another owner may acquire it after the scan.
+Adapters must make reference creation/removal and zero-reference collection
+transactionally compatible, and should make collection resumable and
+idempotent across process interruption. The optional maximum payload count
+bounds each maintenance pass.
+

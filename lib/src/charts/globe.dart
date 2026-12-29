@@ -25,3 +25,5 @@ export 'enterprise_analytics/globe_tile_source_failover.dart';
 export 'enterprise_analytics/globe_shared_tile_payload_store.dart';
 
 export 'enterprise_analytics/globe_shared_tile_payload_reconciliation.dart';
+
+export 'enterprise_analytics/globe_shared_tile_payload_maintenance.dart';
