@@ -358,6 +358,35 @@ metadata (such as task labels, global priority, and retry-after policy) outside
 the tile-pack journal. Tenun deliberately does not own a background scheduler,
 OS task API, network policy, or cross-pack global concurrency limit.
 
+
+### Shared payload reconciliation and garbage-collection safety
+
+When persistent cache entries and offline packs share one payload backend,
+applications can run `GlobeSharedTilePayloadReconciler` to compare offline-pack
+owner references with the durable manifest catalog. The default operation is
+a read-only dry run. Its report separates stale references (stored for tiles
+outside the manifest), missing references (manifest tiles without a payload
+reference), and orphan pack owners (references whose manifest no longer
+exists).
+
+Applying a reconciliation removes stale references only for known packs. It
+does not fetch missing tiles, modify cache owners, or remove unknown pack
+owners by default. Orphan owner removal requires the explicit
+`removeOrphanedPackOwners: true` policy. If the pack store also implements
+`GlobeOfflineTilePackUseRegistry`, active packs are protected while changes
+are applied. Mutations are serialized through the pack operation coordinator.
+
+Removing a reference does not necessarily delete its encoded bytes: the shared
+backend must retain bytes while any owner still references them and may reclaim
+them only after the final reference is removed. Reconciliation is a point-in-time
+inventory, not a global transaction across manifests and payload references.
+Durable adapters must provide atomic reference operations and cross-process
+coordination; applications should serialize reconciliation against pack
+creation/deletion when their adapter cannot do so. Run a dry run, inspect the
+report, then explicitly apply an approved cleanup. Cache owners are independent
+and are intentionally outside this pack-manifest reconciliation process.
+
+
 ## Decoded image ownership
 
 `GlobeRasterImageCache` decodes repository bytes into Flutter images and
