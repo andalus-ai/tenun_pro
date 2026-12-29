@@ -103,6 +103,40 @@ and enforces a caller-supplied tile budget. It is a request-planning estimate,
 not exact mesh/frustum intersection; the renderer can still over-fetch a small
 number of tiles around the visible boundary.
 
+### Sharing persistent cache and offline-pack tile payloads
+
+Applications that want one physical encoded tile payload for both the reusable
+raster cache and saved offline packs can implement
+`GlobeSharedTilePayloadStore`. It stores bytes by a stable payload identity
+and tracks independent owner references. The backend must atomically replace
+one owner reference, reject different bytes for an already-used payload key,
+and reclaim bytes only after the final owner releases them.
+
+`GlobeSharedPayloadTileCacheStore` adapts that backend to
+`GlobePersistentTileCacheStore`; `GlobeSharedPayloadOfflineTilePackStore`
+adapts it to `GlobeOfflineTilePackStore` while delegating manifests to a
+metadata-only `GlobeOfflineTilePackMetadataStore`. Both adapters use
+canonical source-id/XYZ-coordinate payload identities by default. A cache
+adapter can inject `payloadKeyResolver` when style, pixel ratio, language,
+or another byte-affecting variant is not already represented in the source
+id. The same identity mapping must be used by cache and pack adapters for
+deduplication to occur.
+
+Ownership is deliberately separate from bytes. Clearing a cache namespace
+releases only cache-entry references; deleting a pack releases only that
+pack's references. A payload remains available while any owner still
+references it. Pack manifest metadata and tile references are separate
+durable operations, not one cross-record transaction; deletion is idempotent,
+but a crash between those operations may leave reclaimable orphan references.
+Applications requiring atomic metadata-plus-reference updates should implement
+the SPIs over one transactional database. The shared payload backend must
+coordinate owners across all cache and pack adapter instances/processes.
+
+This is an opt-in adapter path. Existing cache and offline-pack stores remain
+compatible and need not migrate. The shared store does not merge cache
+eviction with pack retention: cache policy and offline-pack pinning, quota,
+integrity, and lifecycle remain independent.
+
 ## Offline tile-pack planning and storage
 
 Offline packs are explicit application actions; planning does not trigger
