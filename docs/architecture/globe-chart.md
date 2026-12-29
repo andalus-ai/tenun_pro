@@ -66,9 +66,32 @@ provider's TMS y convention, optionally reads/writes an application-provided
 `GlobeMemoryTileCache` is the built-in bounded LRU implementation for encoded
 tile bytes. It enforces both entry-count and byte budgets, returns defensive
 copies, and exposes explicit remove/clear operations. It is ephemeral and does
-not claim offline persistence; applications can implement `GlobeTileCache`
-with disk storage or an offline-pack index without changing the repository or
-renderer.
+not claim offline persistence.
+
+For durable reusable cache storage, implement `GlobePersistentTileCacheStore`
+and compose it with `GlobePersistentTileCache`. The store persists complete
+`GlobePersistentTileCacheEntry` records, including encoded bytes, schema
+version, creation time, and optional actual-provider provenance. Its
+`writeAtomically` operation must replace bytes and metadata together or leave
+the previous entry intact. The cache namespaces keys, supports an optional
+bounded `GlobeMemoryTileCache` hot tier, and writes durable storage before
+updating that tier.
+
+The persistent cache is a storage adapter, not a filesystem or database
+implementation. Applications choose their persistence engine, encryption,
+quota policy, compaction, and cross-process coordination. Schema version zero
+and older entries are invalidated as misses; entries from a newer schema are
+preserved but not read by an older app, avoiding destructive downgrade
+behavior. Change the namespace when provider/style/pixel-ratio configuration
+makes old bytes incompatible. Namespace clearing is scoped in both durable
+and hot storage.
+
+Persistent raster cache and explicit offline packs remain separate concepts.
+The cache is a replaceable performance layer; offline packs are user-managed,
+region/zoom-scoped data with manifests, integrity, journaling, retention, and
+lifecycle operations. A store may implement both SPIs over one database, but
+should share the underlying tile payload rather than silently duplicating it,
+and must preserve the distinct deletion and retention semantics.
 
 `GlobeTileSelector` estimates a camera-aware visible tile set and selects a
 provider-supported zoom level from viewport size, camera zoom, and tile size.
