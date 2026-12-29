@@ -133,47 +133,47 @@ class GlobePersistentTileCache implements GlobeTileProvenanceCache {
   Future<GlobeTileLoadResult?> readTileEntry(String key) {
     final storageKey = _storageKey(key);
     return _serializeKey(storageKey, () async {
-    final hot = await memoryCache?.readTileEntry(storageKey);
-    if (hot != null) return hot;
+        final hot = await memoryCache?.readTileEntry(storageKey);
+        if (hot != null) return hot;
 
-    final persisted = await store.read(storageKey);
-    if (persisted == null) return null;
-    if (persisted.schemaVersion > currentSchemaVersion) return null;
-    if (persisted.schemaVersion < currentSchemaVersion) {
-      await store.remove(storageKey);
-      return null;
+        final persisted = await store.read(storageKey);
+        if (persisted == null) return null;
+        if (persisted.schemaVersion > currentSchemaVersion) return null;
+        if (persisted.schemaVersion < currentSchemaVersion) {
+          await store.remove(storageKey);
+          return null;
+        }
+        if (persisted.key != storageKey) {
+          throw StateError('Persistent tile cache returned a mismatched key.');
+        }
+
+        final result = GlobeTileLoadResult(
+          bytes: persisted.bytes,
+          provenance: persisted.provenance,
+        );
+        await memoryCache?.writeTileEntry(storageKey, result);
+        return result.copy();
+      });
     }
-    if (persisted.key != storageKey) {
-      throw StateError('Persistent tile cache returned a mismatched key.');
+
+    @override
+    Future<void> write(String key, Uint8List bytes) async {
+      await writeTileEntry(key, GlobeTileLoadResult(bytes: bytes));
     }
 
-    final result = GlobeTileLoadResult(
-      bytes: persisted.bytes,
-      provenance: persisted.provenance,
-    );
-    await memoryCache?.writeTileEntry(storageKey, result);
-    return result.copy();
-    });
-  }
-
-  @override
-  Future<void> write(String key, Uint8List bytes) async {
-    await writeTileEntry(key, GlobeTileLoadResult(bytes: bytes));
-  }
-
-  @override
-  Future<void> writeTileEntry(String key, GlobeTileLoadResult result) {
-    final storageKey = _storageKey(key);
-    return _serializeKey(storageKey, () async {
-    final entry = GlobePersistentTileCacheEntry(
-      key: storageKey,
-      bytes: result.bytes,
-      schemaVersion: currentSchemaVersion,
-      createdAt: DateTime.now().toUtc(),
-      provenance: result.provenance,
-    );
-    await store.writeAtomically(entry);
-    await memoryCache?.writeTileEntry(storageKey, result);
+    @override
+    Future<void> writeTileEntry(String key, GlobeTileLoadResult result) {
+      final storageKey = _storageKey(key);
+      return _serializeKey(storageKey, () async {
+      final entry = GlobePersistentTileCacheEntry(
+        key: storageKey,
+        bytes: result.bytes,
+        schemaVersion: currentSchemaVersion,
+        createdAt: DateTime.now().toUtc(),
+        provenance: result.provenance,
+      );
+      await store.writeAtomically(entry);
+      await memoryCache?.writeTileEntry(storageKey, result);
     });
   }
 
