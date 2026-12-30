@@ -9,7 +9,7 @@ dependencies:
   tenun_pro:
     git:
       url: https://github.com/andalus-ai/tenun_pro.git
-      ref: 16146f21a27d001582fa29a5ca8fda38c0baa8e0
+      ref: b9abddaab4abacd2607cc1c75e50201386b3c1ce
 dev_dependencies:
   flutter_test:
     sdk: flutter
