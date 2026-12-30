@@ -602,3 +602,77 @@ transactionally compatible, and should make collection resumable and
 idempotent across process interruption. The optional maximum payload count
 bounds each maintenance pass.
 
+### Transactional SQLite offline-pack lifecycle
+
+The SQLite adapter offers two composition levels. Use
+`GlobeSqliteOfflineTilePackMetadataStore` when manifest metadata is deliberately
+managed separately from the shared payload store. For crash-consistent pack
+lifecycle operations, prefer `GlobeSqliteOfflineTilePackStore`, which
+implements the optional `GlobeTransactionalOfflineTilePackStore` capability.
+
+The transactional adapter commits manifest replacement and removal of stale
+pack-owned references together. A reference is retained only if both its
+source identity and canonical XYZ coordinate remain in the new manifest.
+Pack deletion removes the manifest and releases all references owned by that
+pack in one transaction. A tile write checks membership in the current
+manifest and stores the payload plus owner reference in one transaction.
+Physical bytes shared with another cache or pack owner are reclaimed only
+after the final owner reference is removed.
+
+The SQLite pack adapter acquires a durable per-pack lease across connections
+and processes sharing the same supported database file. Monotonic fencing
+tokens are checked inside each mutation transaction so a stale operation
+cannot commit after takeover. The lease renews during network and journal work;
+SQLite write transactions still provide atomic individual state changes. The transaction callbacks are synchronous and never perform
+network or decoding work while holding the database write lock. Download,
+decode, and digest work must finish before a tile write is committed.
+
+
+### Durable SQLite offline-pack journal
+
+`GlobeSqliteOfflineTilePackStore` implements the optional
+`GlobeOfflineTilePackJournalStore` capability. It persists the journal's
+versioned manifest snapshot, status, committed-coordinate checkpoint, and
+update timestamp in the same SQLite database as pack metadata and shared tile
+payloads. Checkpoints are transactionally replaced and acknowledged only after
+commit. The journal table was introduced in schema version 3; schema version 4 adds
+the durable lease table. Databases at versions 2 and 3 are migrated in order,
+while unknown newer schemas and unknown journal format versions fail closed.
+
+On restart, `GlobeOfflineTilePackManager` reads a matching non-terminal
+journal but reconciles every planned tile against the actual pack store and
+verifies declared digests before reuse. A journal checkpoint is advisory, not
+proof of payload durability. This repairs a crash after a tile payload commit
+but before its journal checkpoint. A changed plan starts a fresh journal.
+
+Pack deletion removes journal, manifest, and pack-owned payload references in
+one SQLite transaction. If any part fails, the entire deletion rolls back.
+The journal remains a local persistence capability; it does not implement an
+OS background scheduler or guarantee execution while the application is
+suspended.
+
+
+### Cross-instance offline-pack leases
+
+The SQLite adapter coordinates complete pack operations with durable leases,
+not only an adapter-instance mutex. A lease is acquired in a SQLite write
+transaction, renewed while the callback runs, and released on completion.
+Every mutation inside the operation validates its lease token, monotonically
+increasing fencing token, and expiry in the same transaction as the write.
+An expired operation is therefore unable to commit after a newer operation
+takes ownership.
+
+A later operation automatically reclaims an expired lease. Released lease
+rows remain as fencing tombstones, so deleting and recreating a pack id does
+not reset its generation. The adapter exposes non-secret lease inspection for
+operational diagnostics. Direct mutations also
+acquire a lease when they are not already executing in a same-pack leased
+operation. Lease rows are independent of manifest rows because downloads
+acquire their lease before the first manifest save.
+
+This coordination applies to adapter instances and processes using the same
+supported SQLite database file. SQLite WAL is not a distributed lock service
+and must not be treated as cross-host consensus or placed on an unsupported
+network filesystem. Lease expiry depends on a reasonably synchronized host
+wall clock. The package default lease duration is 30 seconds, renewed every
+10 seconds; applications can tune duration, renewal, and polling intervals.
