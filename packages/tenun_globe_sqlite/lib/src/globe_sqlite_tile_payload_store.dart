@@ -42,7 +42,7 @@ class GlobeSqliteTilePayloadStore
   final Database database;
   final bool _ownsDatabase;
   bool _closed = false;
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   void _initialize({required bool configureDatabase}) {
     if (configureDatabase) {
@@ -87,6 +87,21 @@ class GlobeSqliteTilePayloadStore
         database.execute('''
           CREATE INDEX IF NOT EXISTS idx_globe_payload_owners_by_owner
           ON globe_tile_payload_owners(owner_id, payload_key)
+        ''');
+      });
+    }
+    if (version < 2) {
+      _transaction(() {
+        database.execute('''
+          CREATE TABLE IF NOT EXISTS globe_offline_tile_pack_manifests (
+            pack_id TEXT NOT NULL PRIMARY KEY,
+            manifest_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          ) STRICT
+        ''');
+        database.execute('''
+          CREATE INDEX IF NOT EXISTS idx_globe_pack_manifests_created
+          ON globe_offline_tile_pack_manifests(created_at, pack_id)
         ''');
         database.execute('PRAGMA user_version = $schemaVersion');
       });
