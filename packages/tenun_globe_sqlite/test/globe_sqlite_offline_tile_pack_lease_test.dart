@@ -94,6 +94,27 @@ void main() {
       expect(packsA.inspectLease('leased-pack').isHeld, isFalse);
     });
 
+    test('renews the lease while a long-running operation is active',
+        () async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final operation = packsA.runExclusive('renewing-pack', () async {
+        entered.complete();
+        await release.future;
+      });
+      await entered.future;
+      final initialExpiry = packsA.inspectLease('renewing-pack').expiresAt!;
+
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      final renewed = packsB.inspectLease('renewing-pack');
+      expect(renewed.isHeld, isTrue);
+      expect(renewed.expiresAt!.isAfter(initialExpiry), isTrue);
+
+      release.complete();
+      await operation;
+    });
+
     test('expired owner is fenced and cannot commit after takeover',
         () async {
       await packsA.saveManifest(manifest());
