@@ -110,7 +110,9 @@ class GlobeSqliteTilePayloadStore
       _transaction(() {
         database.execute('''
           CREATE TABLE IF NOT EXISTS globe_offline_tile_pack_journals (
-            pack_id TEXT NOT NULL PRIMARY KEY,
+            pack_id TEXT NOT NULL PRIMARY KEY
+              REFERENCES globe_offline_tile_pack_manifests(pack_id)
+              ON DELETE CASCADE,
             journal_json TEXT NOT NULL,
             updated_at TEXT NOT NULL
           ) STRICT
