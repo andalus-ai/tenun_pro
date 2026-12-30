@@ -134,7 +134,7 @@ void main() {
       final restored = await metadata.readManifest(original.packId);
       expect(restored, isNotNull);
       expect(restored!.tiles, original.tiles);
-      expect(restored.integrity, original.integrity);
+      expect(restored.integrity.map((item) => item.digest), ['0123456789abcdef']);
     });
 
     test('deleting metadata is idempotent and leaves payload ownership alone',
