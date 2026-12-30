@@ -70,6 +70,45 @@ payload references in one SQLite transaction. A failed transaction rolls all
 three back. The journal table is schema version 3; unknown journal format
 versions and newer database schema versions fail closed.
 
+### Cross-instance operation leases
+
+`GlobeSqliteOfflineTilePackStore.runExclusive` now acquires a durable
+per-pack lease in SQLite before invoking the operation. The lease is visible
+to other adapter instances and processes opening the same supported database
+file; it is not just an in-memory mutex. A lease is periodically renewed while
+the operation runs and released when it completes.
+
+Each acquisition advances a persistent fencing token. Every pack mutation made
+inside the leased operation checks the current token and expiry inside its
+SQLite write transaction. If an application is suspended or crashes long
+enough for its lease to expire, a later operation can take over; the old
+operation is then fenced and cannot commit stale tile, manifest, journal, or
+reconciliation writes. Expired leases are reclaimed automatically by the next
+`runExclusive` call. `inspectLease(packId)` reports whether a lease is held
+or expired and its fencing generation, without exposing the secret token.
+
+Lease timings can be configured on the adapter:
+
+```dart
+final packs = GlobeSqliteOfflineTilePackStore(
+  payloads,
+  leaseDuration: const Duration(seconds: 30),
+  leaseRenewalInterval: const Duration(seconds: 10),
+  leasePollInterval: const Duration(milliseconds: 100),
+);
+```
+
+Direct pack mutation methods also acquire a lease automatically when they are
+called outside an existing same-pack leased operation. Use
+`runExclusive` around a complete acquisition or lifecycle workflow so network
+requests and journal checkpoints are protected by one lease.
+
+This is SQLite coordination for multiple connections/processes using the same
+supported local database file, not a distributed lock service. Do not place a
+WAL database on an unsupported network filesystem or use this adapter as a
+cross-host consensus mechanism. Lease expiry uses the host wall clock; hosts
+sharing a database must have a reasonably synchronized clock.
+
 The lower-level `GlobeSqliteOfflineTilePackMetadataStore` remains available
 when callers intentionally compose metadata and payload SPIs themselves, but
 that composition does not provide pack-level atomicity.
