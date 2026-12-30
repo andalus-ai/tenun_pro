@@ -390,6 +390,12 @@ class GlobeSqliteOfflineTilePackStore
     if (packId.trim().isEmpty) {
       throw ArgumentError.value(packId, 'packId', 'Must not be empty.');
     }
+    final currentLease = Zone.current[_leaseZoneKey];
+    if (currentLease is _GlobeSqlitePackLeaseContext &&
+        currentLease.packId == packId) {
+      _assertLease(_database, packId);
+      return operation();
+    }
     final previous = _tails[packId] ?? Future<void>.value();
     final gate = Completer<void>();
     _tails[packId] = gate.future;
