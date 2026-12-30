@@ -143,6 +143,26 @@ void main() {
       );
     });
 
+    test('upgrades an existing schema version 3 database', () async {
+      payloads.database.execute(
+        'DROP TABLE globe_offline_tile_pack_leases',
+      );
+      payloads.database.execute('PRAGMA user_version = 3');
+      payloads.close();
+
+      payloads = GlobeSqliteTilePayloadStore.open(
+        '${directory.path}/tiles.sqlite',
+      );
+      packs = GlobeSqliteOfflineTilePackStore(payloads);
+
+      final version = payloads.database
+          .select('PRAGMA user_version')
+          .single['user_version'];
+      expect(version, 4);
+      await packs.saveManifest(manifest());
+      expect(packs.inspectLease('journal-pack').isHeld, isFalse);
+    });
+
     test('upgrades an existing schema version 2 database', () async {
       payloads.database.execute(
         'DROP TABLE globe_offline_tile_pack_journals',
@@ -158,7 +178,7 @@ void main() {
       final version = payloads.database
           .select('PRAGMA user_version')
           .single['user_version'];
-      expect(version, 3);
+      expect(version, 4);
       await packs.saveManifest(manifest());
       await packs.writeJournal(journal());
       expect(await packs.readJournal('journal-pack'), isNotNull);
