@@ -294,6 +294,28 @@ abstract interface class GlobeOfflineTilePackStore {
   Future<void> deletePack(String packId);
 }
 
+/// Optional capability for pack-level atomic metadata and ownership changes.
+///
+/// Implementations commit manifest replacement and stale tile-reference cleanup
+/// as one durable operation, and commit manifest deletion plus owner-reference
+/// release as one durable operation. Tile payload writes remain individually
+/// atomic through [GlobeOfflineTilePackAtomicWriter]. This contract prevents a
+/// crash from leaving a deleted pack manifest with its old owner references,
+/// or a replacement manifest with references to tiles outside its new plan.
+abstract interface class GlobeTransactionalOfflineTilePackStore
+    implements GlobeOfflineTilePackStore {
+  /// Atomically replaces [manifest] and removes references not valid for it.
+  ///
+  /// Existing references are retained only when both source identity and
+  /// canonical tile coordinate remain in the replacement manifest.
+  Future<void> replaceManifestAtomically(
+    GlobeOfflineTilePackManifest manifest,
+  );
+
+  /// Atomically removes the manifest and all references owned by [packId].
+  Future<void> deletePackAtomically(String packId);
+}
+
 /// Optional catalog capability for stores that can enumerate saved packs.
 ///
 /// Kept separate from [GlobeOfflineTilePackStore] so existing store adapters
