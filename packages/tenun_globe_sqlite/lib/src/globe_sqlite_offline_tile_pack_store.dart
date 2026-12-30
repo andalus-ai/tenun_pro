@@ -153,27 +153,18 @@ class GlobeSqliteOfflineTilePackStore
 
   void _releaseLease(_GlobeSqlitePackLeaseContext context) {
     payloadStore.runInTransaction((database) {
-      final hasManifest = database.select(
-        'SELECT 1 FROM globe_offline_tile_pack_manifests WHERE pack_id = ?',
-        [context.packId],
-      ).isNotEmpty;
-      if (hasManifest) {
-        database.execute('''
-          UPDATE globe_offline_tile_pack_leases
-          SET lease_token = NULL, expires_at_ms = 0, updated_at_ms = ?
-          WHERE pack_id = ? AND lease_token = ? AND fencing_token = ?
-        ''', [
-          DateTime.now().millisecondsSinceEpoch,
-          context.packId,
-          context.token,
-          context.fencingToken,
-        ]);
-      } else {
-        database.execute('''
-          DELETE FROM globe_offline_tile_pack_leases
-          WHERE pack_id = ? AND lease_token = ? AND fencing_token = ?
-        ''', [context.packId, context.token, context.fencingToken]);
-      }
+      // Keep the row as a fencing tombstone even after pack deletion. Reusing
+      // a pack id must never reset its monotonically increasing generation.
+      database.execute('''
+        UPDATE globe_offline_tile_pack_leases
+        SET lease_token = NULL, expires_at_ms = 0, updated_at_ms = ?
+        WHERE pack_id = ? AND lease_token = ? AND fencing_token = ?
+      ''', [
+        DateTime.now().millisecondsSinceEpoch,
+        context.packId,
+        context.token,
+        context.fencingToken,
+      ]);
     });
   }
 
