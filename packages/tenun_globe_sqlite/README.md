@@ -6,8 +6,8 @@ SQLite persistence adapter for shared globe tile payload contracts in
 ## Scope
 
 Implements `GlobeSharedTilePayloadStore`,
-`GlobeSharedTilePayloadMaintenanceStore`, and
-`GlobeOfflineTilePackMetadataStore`. It is a separate Dart package
+`GlobeSharedTilePayloadMaintenanceStore`, `GlobeOfflineTilePackMetadataStore`,
+and `GlobeTransactionalOfflineTilePackStore`. It is a separate Dart package
 inside this repository; the root `tenun_pro` package does not depend on it.
 
 ## Installation
