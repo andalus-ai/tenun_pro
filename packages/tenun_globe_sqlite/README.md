@@ -71,12 +71,10 @@ final packs = GlobeSharedPayloadOfflineTilePackStore(
 );
 ```
 
-Manifest writes and each tile-reference write are individually durable. The
-existing pack SPI spans manifest and payload-reference operations, so a whole
-pack save/delete is not one SQLite transaction. On interruption, use
-`GlobeSharedTilePayloadReconciler` to identify orphaned references or missing
-references and repair according to application policy; do not treat a
-manifest as proof that every tile payload exists.
+This lower-level composition persists manifest writes and tile-reference
+writes independently; it does not provide pack-level atomicity. Prefer the
+transactional adapter above when crash consistency across manifest replacement
+or deletion and owner-reference cleanup is required.
 
 ## Usage
 
