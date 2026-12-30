@@ -7,5 +7,8 @@
 
 ## Unreleased
 
+- Add a transactional SQLite offline-pack store with atomic manifest replacement and pack deletion.
+- Add rollback and shared-owner preservation coverage.
+
 - Add durable SQLite storage for offline tile-pack manifests.
 - Migrate the adapter schema to version 2 and validate versioned manifest data.
