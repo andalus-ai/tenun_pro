@@ -13,3 +13,5 @@
 - Add schema v3 durable offline-pack journals with restart-safe checkpoints and atomic deletion.
 - Add journal codec validation, v2-to-v3 migration, and reopen/rollback tests.
 - Fix recursive pack-operation locking in the core offline-pack manager.
+- Add schema v4 durable per-pack leases, renewal, stale-lease takeover, and fencing-token checks across pack mutations.
+- Add cross-connection serialization, stale-worker rejection, lease inspection, and v3-to-v4 migration tests.

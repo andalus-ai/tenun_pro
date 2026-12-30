@@ -20,7 +20,15 @@
 - Prefer `GlobeSqliteOfflineTilePackStore` for pack-level atomic manifest replacement, stale-reference cleanup, and deletion.
 - Keep transaction callbacks synchronous; never await while holding the SQLite write transaction.
 - Preserve shared payloads until the final owner reference is released.
-- Persist offline-pack acquisition journals in the same SQLite database.
+- Persist offline-pack acquisition journals and operation leases in the same SQLite database.
+- Acquire per-pack leases transactionally, renew them while operations run, and
+  keep monotonically increasing fencing tokens across release/reacquisition.
+- Validate lease token, fencing generation, and expiry inside every leased
+  mutation transaction; expired workers must not commit after takeover.
+- Keep lease rows independent of manifest rows because acquisition begins
+  before the manager persists a new manifest; retain released rows as fencing
+  tombstones so pack-id reuse cannot reset the generation.
+- Treat SQLite leases as same-database coordination, not distributed locking.
 - Keep journal records versioned and validate the embedded manifest, status,
   timestamps, and checkpoint coordinates on read.
 - Delete journal metadata, manifest metadata, and pack-owned references in
