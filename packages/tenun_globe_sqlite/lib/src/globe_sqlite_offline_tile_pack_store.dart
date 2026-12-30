@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart' show Database;
@@ -8,12 +9,45 @@ import 'package:tenun_pro/tenun_pro.dart';
 import 'globe_sqlite_offline_tile_pack_metadata_store.dart';
 import 'globe_sqlite_tile_payload_store.dart';
 
-/// SQLite offline-pack adapter with pack-level atomic lifecycle operations.
+/// Public, non-secret view of a durable offline-pack operation lease.
+class GlobeSqliteOfflineTilePackLeaseInfo {
+  const GlobeSqliteOfflineTilePackLeaseInfo({
+    required this.packId,
+    required this.fencingToken,
+    required this.expiresAt,
+    required this.isHeld,
+    required this.isExpired,
+  });
+
+  final String packId;
+  final int fencingToken;
+  final DateTime? expiresAt;
+  final bool isHeld;
+  final bool isExpired;
+}
+
+class _GlobeSqlitePackLeaseContext {
+  const _GlobeSqlitePackLeaseContext({
+    required this.packId,
+    required this.token,
+    required this.fencingToken,
+  });
+
+  final String packId;
+  final String token;
+  final int fencingToken;
+}
+
+/// SQLite offline-pack adapter with pack-level atomic lifecycle operations
+/// and cross-connection durable operation leases.
 ///
 /// Manifest replacement and stale-reference cleanup share one SQLite
 /// transaction. Pack deletion removes manifest metadata and owner references
 /// in one transaction. Tile writes are individually atomic and validate the
 /// current manifest inside the same transaction as the payload/reference write.
+/// A lease is acquired before a manager operation starts, renewed while it is
+/// active, and fenced at every mutation so an expired worker cannot commit
+/// after another connection has taken ownership.
 class GlobeSqliteOfflineTilePackStore
     implements
         GlobeOfflineTilePackCatalog,
@@ -22,17 +56,242 @@ class GlobeSqliteOfflineTilePackStore
         GlobeOfflineTilePackTileReconciler,
         GlobeTransactionalOfflineTilePackStore,
         GlobeOfflineTilePackJournalStore {
-  GlobeSqliteOfflineTilePackStore(this.payloadStore)
-      : metadataStore = GlobeSqliteOfflineTilePackMetadataStore(payloadStore);
+  GlobeSqliteOfflineTilePackStore(
+    this.payloadStore, {
+    this.leaseDuration = const Duration(seconds: 30),
+    this.leasePollInterval = const Duration(milliseconds: 100),
+    Duration? leaseRenewalInterval,
+  })  : metadataStore = GlobeSqliteOfflineTilePackMetadataStore(payloadStore),
+        leaseRenewalInterval = leaseRenewalInterval ??
+            Duration(milliseconds: leaseDuration.inMilliseconds ~/ 3) {
+    if (leaseDuration <= Duration.zero ||
+        leasePollInterval <= Duration.zero ||
+        this.leaseRenewalInterval <= Duration.zero ||
+        this.leaseRenewalInterval >= leaseDuration) {
+      throw ArgumentError(
+        'Lease duration and poll interval must be positive; renewal interval '
+        'must be positive and shorter than the lease duration.',
+      );
+    }
+  }
 
   final GlobeSqliteTilePayloadStore payloadStore;
   final GlobeSqliteOfflineTilePackMetadataStore metadataStore;
+  final Duration leaseDuration;
+  final Duration leasePollInterval;
+  final Duration leaseRenewalInterval;
 
+  static final Object _leaseZoneKey = Object();
   final Map<String, Future<void>> _tails = {};
 
   Database get _database => payloadStore.database;
 
   String _owner(String packId) => 'offline-pack:$packId';
+
+  String _newLeaseToken() {
+    final random = math.Random.secure();
+    return List.generate(
+      24,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
+
+  void _assertLease(Database database, String packId) {
+    final context = Zone.current[_leaseZoneKey];
+    if (context is! _GlobeSqlitePackLeaseContext ||
+        context.packId != packId) {
+      return;
+    }
+    final rows = database.select(
+      'SELECT lease_token, fencing_token, expires_at_ms '
+      'FROM globe_offline_tile_pack_leases WHERE pack_id = ?',
+      [packId],
+    );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (rows.isEmpty ||
+        rows.single['lease_token'] != context.token ||
+        rows.single['fencing_token'] != context.fencingToken ||
+        (rows.single['expires_at_ms'] as int) <= now) {
+      throw StateError(
+        'Offline tile-pack lease for "$packId" was lost or fenced by a newer operation.',
+      );
+    }
+  }
+
+  bool _renewLease(_GlobeSqlitePackLeaseContext context) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return payloadStore.runInTransaction((database) {
+      database.execute('''
+        UPDATE globe_offline_tile_pack_leases
+        SET expires_at_ms = ?, updated_at_ms = ?
+        WHERE pack_id = ? AND lease_token = ? AND fencing_token = ?
+          AND expires_at_ms > ?
+      ''', [
+        now + leaseDuration.inMilliseconds,
+        now,
+        context.packId,
+        context.token,
+        context.fencingToken,
+        now,
+      ]);
+      return database.updatedRows == 1;
+    });
+  }
+
+  bool _leaseIsCurrent(_GlobeSqlitePackLeaseContext context) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final rows = _database.select(
+      'SELECT lease_token, fencing_token, expires_at_ms '
+      'FROM globe_offline_tile_pack_leases WHERE pack_id = ?',
+      [context.packId],
+    );
+    return rows.isNotEmpty &&
+        rows.single['lease_token'] == context.token &&
+        rows.single['fencing_token'] == context.fencingToken &&
+        (rows.single['expires_at_ms'] as int) > now;
+  }
+
+  void _releaseLease(_GlobeSqlitePackLeaseContext context) {
+    payloadStore.runInTransaction((database) {
+      // Keep the row as a fencing tombstone even after pack deletion. Reusing
+      // a pack id must never reset its monotonically increasing generation.
+      database.execute('''
+        UPDATE globe_offline_tile_pack_leases
+        SET lease_token = NULL, expires_at_ms = 0, updated_at_ms = ?
+        WHERE pack_id = ? AND lease_token = ? AND fencing_token = ?
+      ''', [
+        DateTime.now().millisecondsSinceEpoch,
+        context.packId,
+        context.token,
+        context.fencingToken,
+      ]);
+    });
+  }
+
+  /// Returns current lease state without exposing the secret lease token.
+  GlobeSqliteOfflineTilePackLeaseInfo inspectLease(String packId) {
+    final rows = _database.select(
+      'SELECT fencing_token, lease_token, expires_at_ms '
+      'FROM globe_offline_tile_pack_leases WHERE pack_id = ?',
+      [packId],
+    );
+    if (rows.isEmpty) {
+      return GlobeSqliteOfflineTilePackLeaseInfo(
+        packId: packId,
+        fencingToken: 0,
+        expiresAt: null,
+        isHeld: false,
+        isExpired: false,
+      );
+    }
+    final row = rows.single;
+    final token = row['lease_token'] as String?;
+    final expiresAtMs = row['expires_at_ms'] as int;
+    final expired = token != null &&
+        expiresAtMs <= DateTime.now().millisecondsSinceEpoch;
+    return GlobeSqliteOfflineTilePackLeaseInfo(
+      packId: packId,
+      fencingToken: row['fencing_token'] as int,
+      expiresAt: token == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(expiresAtMs),
+      isHeld: token != null && !expired,
+      isExpired: expired,
+    );
+  }
+
+  Future<T> _runWithDurableLease<T>(
+    String packId,
+    Future<T> Function() operation,
+  ) async {
+    final token = _newLeaseToken();
+    _GlobeSqlitePackLeaseContext? acquiredContext;
+    while (acquiredContext == null) {
+      final acquired = payloadStore.runInTransaction((database) {
+        final rows = database.select(
+          'SELECT lease_token, fencing_token, expires_at_ms '
+          'FROM globe_offline_tile_pack_leases WHERE pack_id = ?',
+          [packId],
+        );
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (rows.isEmpty) {
+          database.execute('''
+            INSERT INTO globe_offline_tile_pack_leases
+              (pack_id, lease_token, fencing_token, expires_at_ms, updated_at_ms)
+            VALUES (?, ?, 1, ?, ?)
+          ''', [
+            packId,
+            token,
+            now + leaseDuration.inMilliseconds,
+            now,
+          ]);
+          acquiredContext = _GlobeSqlitePackLeaseContext(
+            packId: packId,
+            token: token,
+            fencingToken: 1,
+          );
+          return true;
+        }
+        final row = rows.single;
+        final currentToken = row['lease_token'] as String?;
+        final expiry = row['expires_at_ms'] as int;
+        if (currentToken != null && expiry > now) return false;
+        final nextFence = (row['fencing_token'] as int) + 1;
+        database.execute('''
+          UPDATE globe_offline_tile_pack_leases
+          SET lease_token = ?, fencing_token = ?,
+              expires_at_ms = ?, updated_at_ms = ?
+          WHERE pack_id = ? AND
+            (lease_token IS NULL OR expires_at_ms <= ?)
+        ''', [
+          token,
+          nextFence,
+          now + leaseDuration.inMilliseconds,
+          now,
+          packId,
+          now,
+        ]);
+        if (database.updatedRows != 1) return false;
+        acquiredContext = _GlobeSqlitePackLeaseContext(
+          packId: packId,
+          token: token,
+          fencingToken: nextFence,
+        );
+        return true;
+      });
+      if (!acquired) await Future<void>.delayed(leasePollInterval);
+    }
+
+    var leaseLost = false;
+    var renewing = false;
+    final context = acquiredContext!;
+    final timer = Timer.periodic(leaseRenewalInterval, (_) {
+      if (renewing || leaseLost) return;
+      renewing = true;
+      try {
+        if (!_renewLease(context)) leaseLost = true;
+      } catch (_) {
+        leaseLost = true;
+      } finally {
+        renewing = false;
+      }
+    });
+    try {
+      final result = await runZoned<Future<T>>(
+        operation,
+        zoneValues: <Object, Object>{_leaseZoneKey: context},
+      );
+      if (leaseLost || !_leaseIsCurrent(context)) {
+        throw StateError(
+          'Offline tile-pack lease for "$packId" expired or was superseded.',
+        );
+      }
+      return result;
+    } finally {
+      timer.cancel();
+      _releaseLease(context);
+    }
+  }
 
   String _payloadKey(String sourceId, GlobeTileCoordinate tile) =>
       '$sourceId/${tile.zoom}/${tile.x}/${tile.y}';
@@ -114,6 +373,10 @@ class GlobeSqliteOfflineTilePackStore
     }
   }
 
+  /// Runs [operation] under a renewable, cross-connection pack lease.
+  ///
+  /// A monotonically increasing fencing token prevents a worker whose lease
+  /// expired from committing mutations after a newer owner takes over.
   @override
   Future<T> runExclusive<T>(
     String packId,
@@ -122,12 +385,18 @@ class GlobeSqliteOfflineTilePackStore
     if (packId.trim().isEmpty) {
       throw ArgumentError.value(packId, 'packId', 'Must not be empty.');
     }
+    final currentLease = Zone.current[_leaseZoneKey];
+    if (currentLease is _GlobeSqlitePackLeaseContext &&
+        currentLease.packId == packId) {
+      _assertLease(_database, packId);
+      return operation();
+    }
     final previous = _tails[packId] ?? Future<void>.value();
     final gate = Completer<void>();
     _tails[packId] = gate.future;
     await previous;
     try {
-      return await operation();
+      return await _runWithDurableLease(packId, operation);
     } finally {
       gate.complete();
       if (identical(_tails[packId], gate.future)) _tails.remove(packId);
@@ -142,6 +411,15 @@ class GlobeSqliteOfflineTilePackStore
   Future<void> replaceManifestAtomically(
     GlobeOfflineTilePackManifest manifest,
   ) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != manifest.packId) {
+      await runExclusive(
+        manifest.packId,
+        () => replaceManifestAtomically(manifest),
+      );
+      return;
+    }
     final json = GlobeSqliteOfflineTilePackMetadataStore.encodeManifest(
       manifest,
     );
@@ -151,6 +429,7 @@ class GlobeSqliteOfflineTilePackStore
         .map((tile) => _payloadKey(manifest.sourceId, tile))
         .toSet();
     payloadStore.runInTransaction((database) {
+      _assertLease(database, manifest.packId);
       database.execute('''
         INSERT INTO globe_offline_tile_pack_manifests
           (pack_id, manifest_json, created_at)
@@ -206,7 +485,17 @@ class GlobeSqliteOfflineTilePackStore
     GlobeTileCoordinate coordinate,
     Uint8List bytes,
   ) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != packId) {
+      await runExclusive(
+        packId,
+        () => writeTileAtomically(packId, coordinate, bytes),
+      );
+      return;
+    }
     payloadStore.runInTransaction((database) {
+      _assertLease(database, packId);
       final manifest = _manifestInTransaction(database, packId);
       if (!manifest.tiles.contains(coordinate)) {
         throw ArgumentError.value(
@@ -247,7 +536,6 @@ class GlobeSqliteOfflineTilePackStore
 
   @override
   Future<void> deletePack(String packId) => deletePackAtomically(packId);
-
 
   static Map<String, Object?> _encodeJournal(
     GlobeOfflineTilePackJournal journal,
@@ -335,8 +623,18 @@ class GlobeSqliteOfflineTilePackStore
 
   @override
   Future<void> writeJournal(GlobeOfflineTilePackJournal journal) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != journal.manifest.packId) {
+      await runExclusive(
+        journal.manifest.packId,
+        () => writeJournal(journal),
+      );
+      return;
+    }
     final encoded = jsonEncode(_encodeJournal(journal));
     payloadStore.runInTransaction((database) {
+      _assertLease(database, journal.manifest.packId);
       final rows = database.select(
         'SELECT manifest_json FROM globe_offline_tile_pack_manifests '
         'WHERE pack_id = ?',
@@ -373,7 +671,14 @@ class GlobeSqliteOfflineTilePackStore
 
   @override
   Future<void> deletePackAtomically(String packId) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != packId) {
+      await runExclusive(packId, () => deletePackAtomically(packId));
+      return;
+    }
     payloadStore.runInTransaction((database) {
+      _assertLease(database, packId);
       database.execute(
         'DELETE FROM globe_offline_tile_pack_journals WHERE pack_id = ?',
         [packId],
@@ -390,32 +695,42 @@ class GlobeSqliteOfflineTilePackStore
   Future<int> removeUnreferencedTiles(
     String packId,
     Set<GlobeTileCoordinate> retainedTiles,
-  ) async =>
-      payloadStore.runInTransaction((database) {
-        final manifest = _manifestInTransaction(database, packId);
-        final retained = retainedTiles
-            .map((tile) => _payloadKey(manifest.sourceId, tile))
-            .toSet();
-        final existing = database.select(
-          'SELECT payload_key FROM globe_tile_payload_owners WHERE owner_id = ?',
-          [_owner(packId)],
-        ).map((row) => row['payload_key'] as String).toList(growable: false);
-        var removed = 0;
-        for (final key in existing) {
-          if (retained.contains(key)) continue;
-          database.execute(
-            'DELETE FROM globe_tile_payload_owners '
-            'WHERE owner_id = ? AND payload_key = ?',
-            [_owner(packId), key],
-          );
-          if (database.updatedRows == 1) removed++;
-          database.execute('''
-            DELETE FROM globe_tile_payloads
-            WHERE payload_key = ? AND NOT EXISTS (
-              SELECT 1 FROM globe_tile_payload_owners WHERE payload_key = ?
-            )
-          ''', [key, key]);
-        }
-        return removed;
-      });
+  ) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != packId) {
+      return runExclusive(
+        packId,
+        () => removeUnreferencedTiles(packId, retainedTiles),
+      );
+    }
+    return payloadStore.runInTransaction((database) {
+      _assertLease(database, packId);
+      final manifest = _manifestInTransaction(database, packId);
+      final retained = retainedTiles
+          .map((tile) => _payloadKey(manifest.sourceId, tile))
+          .toSet();
+      final existing = database.select(
+        'SELECT payload_key FROM globe_tile_payload_owners WHERE owner_id = ?',
+        [_owner(packId)],
+      ).map((row) => row['payload_key'] as String).toList(growable: false);
+      var removed = 0;
+      for (final key in existing) {
+        if (retained.contains(key)) continue;
+        database.execute(
+          'DELETE FROM globe_tile_payload_owners '
+          'WHERE owner_id = ? AND payload_key = ?',
+          [_owner(packId), key],
+        );
+        if (database.updatedRows == 1) removed++;
+        database.execute('''
+          DELETE FROM globe_tile_payloads
+          WHERE payload_key = ? AND NOT EXISTS (
+            SELECT 1 FROM globe_tile_payload_owners WHERE payload_key = ?
+          )
+        ''', [key, key]);
+      }
+      return removed;
+    });
+  }
 }
