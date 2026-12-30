@@ -26,7 +26,8 @@
 - Validate lease token, fencing generation, and expiry inside every leased
   mutation transaction; expired workers must not commit after takeover.
 - Keep lease rows independent of manifest rows because acquisition begins
-  before the manager persists a new manifest.
+  before the manager persists a new manifest; retain released rows as fencing
+  tombstones so pack-id reuse cannot reset the generation.
 - Treat SQLite leases as same-database coordination, not distributed locking.
 - Keep journal records versioned and validate the embedded manifest, status,
   timestamps, and checkpoint coordinates on read.
