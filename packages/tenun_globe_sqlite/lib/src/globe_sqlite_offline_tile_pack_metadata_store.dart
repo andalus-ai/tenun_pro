@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:tenun_pro/tenun_pro.dart';
 
 import 'globe_sqlite_tile_payload_store.dart';
@@ -56,9 +57,13 @@ class GlobeSqliteOfflineTilePackMetadataStore
       throw const FormatException('Malformed offline tile-pack manifest.');
     }
     final schemeName = decoded['scheme'];
-    final scheme = GlobeTileScheme.values
-        .where((candidate) => candidate.name == schemeName)
-        .firstOrNull;
+    GlobeTileScheme? scheme;
+    for (final candidate in GlobeTileScheme.values) {
+      if (candidate.name == schemeName) {
+        scheme = candidate;
+        break;
+      }
+    }
     if (scheme == null) {
       throw FormatException('Unknown tile scheme: $schemeName');
     }
