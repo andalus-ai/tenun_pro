@@ -4,3 +4,8 @@
 - Add owner-reference management and atomic last-owner reclamation.
 - Add payload inventory, integrity-audit support, and transactional garbage collection.
 - Add durable reopen, collision, metadata, and cleanup tests.
+
+## Unreleased
+
+- Add durable SQLite storage for offline tile-pack manifests.
+- Migrate the adapter schema to version 2 and validate versioned manifest data.
