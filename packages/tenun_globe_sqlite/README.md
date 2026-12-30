@@ -83,8 +83,10 @@ SQLite write transaction. If an application is suspended or crashes long
 enough for its lease to expire, a later operation can take over; the old
 operation is then fenced and cannot commit stale tile, manifest, journal, or
 reconciliation writes. Expired leases are reclaimed automatically by the next
-`runExclusive` call. `inspectLease(packId)` reports whether a lease is held
-or expired and its fencing generation, without exposing the secret token.
+`runExclusive` call. Released lease rows remain as fencing tombstones, so
+deleting and recreating a pack id never resets its generation.
+`inspectLease(packId)` reports whether a lease is held or expired and its
+fencing generation, without exposing the secret token.
 
 Lease timings can be configured on the adapter:
 
