@@ -129,6 +129,14 @@ class GlobeSqliteTilePayloadStore
     }
   }
 
+  /// Runs a synchronous operation inside the adapter's SQLite write transaction.
+  ///
+  /// Exposed for sibling adapter components that must atomically update
+  /// multiple tables in this database. Do not perform asynchronous work inside
+  /// [operation]; the SQLite transaction is held until it returns.
+  T runInTransaction<T>(T Function(Database database) operation) =>
+      _transaction(() => operation(database));
+
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
