@@ -44,6 +44,17 @@ class GlobeSqliteOfflineTilePackMetadataStore
             .toList(growable: false),
         'estimatedBytes': manifest.estimatedBytes,
         'createdAt': manifest.createdAt.toUtc().toIso8601String(),
+        // Optional for backward compatibility with manifests written before
+        // integrity metadata was serialized.
+        'integrity': manifest.integrity
+            .map((item) => <String, Object?>{
+                  'zoom': item.tile.zoom,
+                  'x': item.tile.x,
+                  'y': item.tile.y,
+                  'algorithm': item.algorithm,
+                  'digest': item.digest,
+                })
+            .toList(growable: false),
       };
 
   static GlobeOfflineTilePackManifest _decode(String value) {
@@ -82,16 +93,35 @@ class GlobeSqliteOfflineTilePackMetadataStore
       throw FormatException('Invalid $field in offline tile-pack manifest.');
     }
 
+    GlobeTileCoordinate coordinate(Map<String, dynamic> raw) =>
+        GlobeTileCoordinate(
+          zoom: integer(raw['zoom'], 'tile.zoom'),
+          x: integer(raw['x'], 'tile.x'),
+          y: integer(raw['y'], 'tile.y'),
+        );
+
     final tiles = rawTiles.map((raw) {
       if (raw is! Map<String, dynamic>) {
         throw const FormatException('Malformed tile coordinate.');
       }
-      return GlobeTileCoordinate(
-        zoom: integer(raw['zoom'], 'tile.zoom'),
-        x: integer(raw['x'], 'tile.x'),
-        y: integer(raw['y'], 'tile.y'),
+      return coordinate(raw);
+    }).toList(growable: false);
+
+    final rawIntegrity = decoded['integrity'] ?? const <Object?>[];
+    if (rawIntegrity is! List) {
+      throw const FormatException('Invalid integrity metadata.');
+    }
+    final integrity = rawIntegrity.map((raw) {
+      if (raw is! Map<String, dynamic>) {
+        throw const FormatException('Malformed tile integrity entry.');
+      }
+      return GlobeOfflineTilePackTileIntegrity(
+        tile: coordinate(raw),
+        algorithm: string(raw['algorithm'], 'integrity.algorithm'),
+        digest: string(raw['digest'], 'integrity.digest'),
       );
     }).toList(growable: false);
+
     final estimated = decoded['estimatedBytes'];
     if (estimated != null && estimated is! int) {
       throw const FormatException('Invalid estimatedBytes.');
@@ -118,6 +148,7 @@ class GlobeSqliteOfflineTilePackMetadataStore
       tiles: tiles,
       estimatedBytes: estimated as int?,
       createdAt: DateTime.parse(string(decoded['createdAt'], 'createdAt')),
+      integrity: integrity,
     );
   }
 

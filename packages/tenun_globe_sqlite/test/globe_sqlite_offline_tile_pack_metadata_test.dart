@@ -48,6 +48,13 @@ void main() {
             GlobeTileCoordinate(zoom: 2, x: 3, y: 2),
             GlobeTileCoordinate(zoom: 3, x: 6, y: 4),
           ],
+          integrity: const [
+            GlobeOfflineTilePackTileIntegrity(
+              tile: GlobeTileCoordinate(zoom: 2, x: 3, y: 2),
+              algorithm: 'sha256',
+              digest: '0123456789abcdef',
+            ),
+          ],
           estimatedBytes: 8192,
           createdAt: DateTime.utc(2026, 12, 30, 1, 2, 3),
         );
@@ -72,8 +79,32 @@ void main() {
       expect(restored.minZoom, 2);
       expect(restored.maxZoom, 3);
       expect(restored.tiles, original.tiles);
+      expect(restored.integrity, hasLength(1));
+      expect(restored.integrity.single.tile, original.integrity.single.tile);
+      expect(restored.integrity.single.algorithm, 'sha256');
+      expect(restored.integrity.single.digest, '0123456789abcdef');
       expect(restored.estimatedBytes, 8192);
       expect(restored.createdAt, original.createdAt);
+    });
+
+    test('reads legacy manifests without integrity metadata', () async {
+      payloads.database.execute('''
+        INSERT INTO globe_offline_tile_pack_manifests
+          (pack_id, manifest_json, created_at)
+        VALUES (?, ?, ?)
+      ''', [
+        'legacy-pack',
+        '{"formatVersion":1,"packId":"legacy-pack","sourceId":"provider-a",'
+            '"sourceName":"Provider A","attribution":"Provider attribution",'
+            '"license":null,"scheme":"xyz","region":{"west":0,"south":0,'
+            '"east":1,"north":1},"minZoom":0,"maxZoom":0,"tiles":[],'
+            '"estimatedBytes":null,"createdAt":"2026-12-30T00:00:00.000Z"}',
+        '2026-12-30T00:00:00.000Z',
+      ]);
+
+      final restored = await metadata.readManifest('legacy-pack');
+      expect(restored, isNotNull);
+      expect(restored!.integrity, isEmpty);
     });
 
     test('upsert replaces a manifest and list order is deterministic', () async {
@@ -89,6 +120,7 @@ void main() {
       expect(all.map((item) => item.packId), ['a-pack', 'z-pack']);
       expect(all.last.scheme, GlobeTileScheme.xyz);
       expect(all.last.createdAt, manifest(id: 'z-pack').createdAt);
+      expect(all.last.integrity, hasLength(1));
     });
 
     test('metadata survives closing and reopening the database', () async {
@@ -99,8 +131,10 @@ void main() {
       payloads = GlobeSqliteTilePayloadStore.open(databasePath);
       metadata = GlobeSqliteOfflineTilePackMetadataStore(payloads);
 
-      expect(await metadata.readManifest(original.packId), isNotNull);
-      expect((await metadata.listManifests()).single.tiles, original.tiles);
+      final restored = await metadata.readManifest(original.packId);
+      expect(restored, isNotNull);
+      expect(restored!.tiles, original.tiles);
+      expect(restored.integrity.map((item) => item.digest), ['0123456789abcdef']);
     });
 
     test('deleting metadata is idempotent and leaves payload ownership alone',
@@ -120,7 +154,6 @@ void main() {
       expect(await payloads.listPayloadKeys('offline-pack:${original.packId}'),
           ['provider-a/2/3/2']);
     });
-
 
     test('shared offline-pack adapter restores manifest and tile after reopen',
         () async {
@@ -142,7 +175,9 @@ void main() {
         payloads: payloads,
       );
 
-      expect(await restoredPacks.readManifest('city-pack'), isNotNull);
+      final restored = await restoredPacks.readManifest('city-pack');
+      expect(restored, isNotNull);
+      expect(restored!.integrity.map((item) => item.digest), ['0123456789abcdef']);
       expect(await restoredPacks.readTile('city-pack', coordinate), bytes);
       await restoredPacks.deletePack('city-pack');
       expect(await restoredPacks.readManifest('city-pack'), isNull);
