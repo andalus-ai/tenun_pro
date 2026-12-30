@@ -602,3 +602,49 @@ transactionally compatible, and should make collection resumable and
 idempotent across process interruption. The optional maximum payload count
 bounds each maintenance pass.
 
+### Transactional SQLite offline-pack lifecycle
+
+The SQLite adapter offers two composition levels. Use
+`GlobeSqliteOfflineTilePackMetadataStore` when manifest metadata is deliberately
+managed separately from the shared payload store. For crash-consistent pack
+lifecycle operations, prefer `GlobeSqliteOfflineTilePackStore`, which
+implements the optional `GlobeTransactionalOfflineTilePackStore` capability.
+
+The transactional adapter commits manifest replacement and removal of stale
+pack-owned references together. A reference is retained only if both its
+source identity and canonical XYZ coordinate remain in the new manifest.
+Pack deletion removes the manifest and releases all references owned by that
+pack in one transaction. A tile write checks membership in the current
+manifest and stores the payload plus owner reference in one transaction.
+Physical bytes shared with another cache or pack owner are reclaimed only
+after the final owner reference is removed.
+
+The pack operation coordinator serializes callers sharing one adapter
+instance; SQLite write transactions provide cross-connection/process
+serialization. The transaction callbacks are synchronous and never perform
+network or decoding work while holding the database write lock. Download,
+decode, and digest work must finish before a tile write is committed.
+
+
+### Durable SQLite offline-pack journal
+
+`GlobeSqliteOfflineTilePackStore` implements the optional
+`GlobeOfflineTilePackJournalStore` capability. It persists the journal's
+versioned manifest snapshot, status, committed-coordinate checkpoint, and
+update timestamp in the same SQLite database as pack metadata and shared tile
+payloads. Checkpoints are transactionally replaced and acknowledged only after
+commit. The adapter uses schema version 3; databases at schema version 2 are
+upgraded by adding the journal table, while unknown newer schemas and unknown
+journal format versions fail closed.
+
+On restart, `GlobeOfflineTilePackManager` reads a matching non-terminal
+journal but reconciles every planned tile against the actual pack store and
+verifies declared digests before reuse. A journal checkpoint is advisory, not
+proof of payload durability. This repairs a crash after a tile payload commit
+but before its journal checkpoint. A changed plan starts a fresh journal.
+
+Pack deletion removes journal, manifest, and pack-owned payload references in
+one SQLite transaction. If any part fails, the entire deletion rolls back.
+The journal remains a local persistence capability; it does not implement an
+OS background scheduler or guarantee execution while the application is
+suspended.

@@ -42,7 +42,7 @@ class GlobeSqliteTilePayloadStore
   final Database database;
   final bool _ownsDatabase;
   bool _closed = false;
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   void _initialize({required bool configureDatabase}) {
     if (configureDatabase) {
@@ -103,6 +103,24 @@ class GlobeSqliteTilePayloadStore
           CREATE INDEX IF NOT EXISTS idx_globe_pack_manifests_created
           ON globe_offline_tile_pack_manifests(created_at, pack_id)
         ''');
+        database.execute('PRAGMA user_version = 2');
+      });
+    }
+    if (version < 3) {
+      _transaction(() {
+        database.execute('''
+          CREATE TABLE IF NOT EXISTS globe_offline_tile_pack_journals (
+            pack_id TEXT NOT NULL PRIMARY KEY
+              REFERENCES globe_offline_tile_pack_manifests(pack_id)
+              ON DELETE CASCADE,
+            journal_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          ) STRICT
+        ''');
+        database.execute('''
+          CREATE INDEX IF NOT EXISTS idx_globe_pack_journals_updated
+          ON globe_offline_tile_pack_journals(updated_at, pack_id)
+        ''');
         database.execute('PRAGMA user_version = $schemaVersion');
       });
     }
@@ -128,6 +146,14 @@ class GlobeSqliteTilePayloadStore
       rethrow;
     }
   }
+
+  /// Runs a synchronous operation inside the adapter's SQLite write transaction.
+  ///
+  /// Exposed for sibling adapter components that must atomically update
+  /// multiple tables in this database. Do not perform asynchronous work inside
+  /// [operation]; the SQLite transaction is held until it returns.
+  T runInTransaction<T>(T Function(Database database) operation) =>
+      _transaction(() => operation(database));
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;

@@ -7,5 +7,9 @@
 
 ## Unreleased
 
-- Add durable SQLite storage for offline tile-pack manifests.
-- Migrate the adapter schema to version 2 and validate versioned manifest data.
+- Add durable SQLite storage for offline tile-pack manifests and schema version 2.
+- Add a transactional offline-pack store with atomic manifest replacement, stale-reference cleanup, and deletion.
+- Add rollback and shared-owner preservation coverage.
+- Add schema v3 durable offline-pack journals with restart-safe checkpoints and atomic deletion.
+- Add journal codec validation, v2-to-v3 migration, and reopen/rollback tests.
+- Fix recursive pack-operation locking in the core offline-pack manager.

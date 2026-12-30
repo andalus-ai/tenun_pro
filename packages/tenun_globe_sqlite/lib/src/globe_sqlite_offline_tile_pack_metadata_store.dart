@@ -18,7 +18,9 @@ class GlobeSqliteOfflineTilePackMetadataStore
 
   Database get _database => payloadStore.database;
 
-  static Map<String, Object?> _encode(GlobeOfflineTilePackManifest manifest) =>
+  static Map<String, Object?> encodeManifest(
+    GlobeOfflineTilePackManifest manifest,
+  ) =>
       <String, Object?>{
         'formatVersion': 1,
         'packId': manifest.packId,
@@ -57,7 +59,7 @@ class GlobeSqliteOfflineTilePackMetadataStore
             .toList(growable: false),
       };
 
-  static GlobeOfflineTilePackManifest _decode(String value) {
+  static GlobeOfflineTilePackManifest decodeManifest(String value) {
     final decoded = jsonDecode(value);
     if (decoded is! Map<String, dynamic> || decoded['formatVersion'] != 1) {
       throw const FormatException('Unsupported offline tile-pack manifest.');
@@ -154,7 +156,7 @@ class GlobeSqliteOfflineTilePackMetadataStore
 
   @override
   Future<void> saveManifest(GlobeOfflineTilePackManifest manifest) async {
-    final json = jsonEncode(_encode(manifest));
+    final json = jsonEncode(encodeManifest(manifest));
     _database.execute('BEGIN IMMEDIATE');
     try {
       _database.execute('''
@@ -186,7 +188,7 @@ class GlobeSqliteOfflineTilePackMetadataStore
       [packId],
     );
     if (rows.isEmpty) return null;
-    final manifest = _decode(rows.single['manifest_json'] as String);
+    final manifest = decodeManifest(rows.single['manifest_json'] as String);
     if (manifest.packId != packId) {
       throw const FormatException('Manifest key does not match stored pack id.');
     }
@@ -200,7 +202,7 @@ class GlobeSqliteOfflineTilePackMetadataStore
       'ORDER BY created_at, pack_id',
     );
     return rows.map((row) {
-      final manifest = _decode(row['manifest_json'] as String);
+      final manifest = decodeManifest(row['manifest_json'] as String);
       if (manifest.packId != row['pack_id']) {
         throw const FormatException(
           'Manifest key does not match stored pack id.',
