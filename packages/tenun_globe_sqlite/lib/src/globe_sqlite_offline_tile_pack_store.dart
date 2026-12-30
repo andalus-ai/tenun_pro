@@ -382,7 +382,6 @@ class GlobeSqliteOfflineTilePackStore
     }
   }
 
-  @override
   /// Runs [operation] under a renewable, cross-connection pack lease.
   ///
   /// A monotonically increasing fencing token prevents a worker whose lease
