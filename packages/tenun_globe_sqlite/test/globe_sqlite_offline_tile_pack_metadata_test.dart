@@ -1,7 +1,8 @@
-import 'dart:typed_data';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:tenun_pro/tenun_pro.dart';
 import 'package:tenun_globe_sqlite/tenun_globe_sqlite.dart';
 
@@ -148,11 +149,19 @@ void main() {
       expect(await payloads.listPayloadKeys('offline-pack:city-pack'), isEmpty);
     });
 
-    test('uses schema version 2 and rejects unsupported future versions',
+    test('migrates to schema version 2 and rejects unsupported future versions',
         () async {
       expect(
         payloads.database.select('PRAGMA user_version').single['user_version'],
         2,
+      );
+      payloads.close();
+      final futureDatabase = sqlite3.open(databasePath);
+      futureDatabase.execute('PRAGMA user_version = 3');
+      futureDatabase.close();
+      expect(
+        () => GlobeSqliteTilePayloadStore.open(databasePath),
+        throwsStateError,
       );
     });
   });
