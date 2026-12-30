@@ -5,8 +5,9 @@ SQLite persistence adapter for shared globe tile payload contracts in
 
 ## Scope
 
-Implements `GlobeSharedTilePayloadStore` and
-`GlobeSharedTilePayloadMaintenanceStore`. It is a separate Dart package
+Implements `GlobeSharedTilePayloadStore`,
+`GlobeSharedTilePayloadMaintenanceStore`, and
+`GlobeOfflineTilePackMetadataStore`. It is a separate Dart package
 inside this repository; the root `tenun_pro` package does not depend on it.
 
 ## Installation
@@ -25,6 +26,33 @@ dependencies:
 The adapter pins the Tenun Pro source revision that introduced the shared
 payload SPI. Update that pin when consuming a later compatible Tenun Pro
 release.
+
+## Offline pack metadata
+
+`GlobeSqliteOfflineTilePackMetadataStore(payloadStore)` persists complete
+offline-pack manifests in the same SQLite database as shared tile payloads.
+It preserves source identity, attribution/license, XYZ/TMS scheme, WGS84
+region, zoom range, canonical XYZ tile coordinates, size estimate, and UTC
+creation time. Manifest JSON has its own format version and is validated when
+read; malformed or unknown formats fail closed. Saving/replacing one manifest
+is transactional and listing is deterministic.
+
+Compose it with the shared-payload pack adapter:
+
+```dart
+final metadata = GlobeSqliteOfflineTilePackMetadataStore(payloadStore);
+final packs = GlobeSharedPayloadOfflineTilePackStore(
+  metadata: metadata,
+  payloads: payloadStore,
+);
+```
+
+Manifest writes and each tile-reference write are individually durable. The
+existing pack SPI spans manifest and payload-reference operations, so a whole
+pack save/delete is not one SQLite transaction. On interruption, use
+`GlobeSharedTilePayloadReconciler` to identify orphaned references or missing
+references and repair according to application policy; do not treat a
+manifest as proof that every tile payload exists.
 
 ## Usage
 
