@@ -27,6 +27,30 @@ The adapter pins the Tenun Pro source revision that introduced the shared
 payload SPI. Update that pin when consuming a later compatible Tenun Pro
 release.
 
+## Transactional offline-pack lifecycle
+
+For applications that need pack-level crash consistency, use the concrete
+`GlobeSqliteOfflineTilePackStore` rather than composing the metadata and payload
+adapters independently:
+
+```dart
+final payloads = GlobeSqliteTilePayloadStore.open('/data/tiles.sqlite');
+final packs = GlobeSqliteOfflineTilePackStore(payloads);
+```
+
+It implements `GlobeTransactionalOfflineTilePackStore`. Manifest replacement
+and removal of stale pack-owned references commit in one `BEGIN IMMEDIATE`
+transaction. Pack deletion removes the manifest and releases all pack-owned
+references in one transaction. Tile writes validate the current manifest and
+write the encoded payload/reference in one transaction. Shared payloads are
+reclaimed only when the final owner reference is removed. The adapter also
+provides in-process FIFO pack coordination; SQLite serializes write
+transactions across connections/processes.
+
+The lower-level `GlobeSqliteOfflineTilePackMetadataStore` remains available
+when callers intentionally compose metadata and payload SPIs themselves, but
+that composition does not provide pack-level atomicity.
+
 ## Offline pack metadata
 
 `GlobeSqliteOfflineTilePackMetadataStore(payloadStore)` persists complete
