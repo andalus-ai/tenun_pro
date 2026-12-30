@@ -648,3 +648,27 @@ one SQLite transaction. If any part fails, the entire deletion rolls back.
 The journal remains a local persistence capability; it does not implement an
 OS background scheduler or guarantee execution while the application is
 suspended.
+
+
+### Cross-instance offline-pack leases
+
+The SQLite adapter coordinates complete pack operations with durable leases,
+not only an adapter-instance mutex. A lease is acquired in a SQLite write
+transaction, renewed while the callback runs, and released on completion.
+Every mutation inside the operation validates its lease token, monotonically
+increasing fencing token, and expiry in the same transaction as the write.
+An expired operation is therefore unable to commit after a newer operation
+takes ownership.
+
+A later operation automatically reclaims an expired lease. The adapter exposes
+non-secret lease inspection for operational diagnostics. Direct mutations also
+acquire a lease when they are not already executing in a same-pack leased
+operation. Lease rows are independent of manifest rows because downloads
+acquire their lease before the first manifest save.
+
+This coordination applies to adapter instances and processes using the same
+supported SQLite database file. SQLite WAL is not a distributed lock service
+and must not be treated as cross-host consensus or placed on an unsupported
+network filesystem. Lease expiry depends on a reasonably synchronized host
+wall clock. The package default lease duration is 30 seconds, renewed every
+10 seconds; applications can tune duration, renewal, and polling intervals.
