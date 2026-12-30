@@ -662,8 +662,10 @@ increasing fencing token, and expiry in the same transaction as the write.
 An expired operation is therefore unable to commit after a newer operation
 takes ownership.
 
-A later operation automatically reclaims an expired lease. The adapter exposes
-non-secret lease inspection for operational diagnostics. Direct mutations also
+A later operation automatically reclaims an expired lease. Released lease
+rows remain as fencing tombstones, so deleting and recreating a pack id does
+not reset its generation. The adapter exposes non-secret lease inspection for
+operational diagnostics. Direct mutations also
 acquire a lease when they are not already executing in a same-pack leased
 operation. Lease rows are independent of manifest rows because downloads
 acquire their lease before the first manifest save.
