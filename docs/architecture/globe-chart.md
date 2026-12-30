@@ -619,9 +619,11 @@ manifest and stores the payload plus owner reference in one transaction.
 Physical bytes shared with another cache or pack owner are reclaimed only
 after the final owner reference is removed.
 
-The pack operation coordinator serializes callers sharing one adapter
-instance; SQLite write transactions provide cross-connection/process
-serialization. The transaction callbacks are synchronous and never perform
+The SQLite pack adapter acquires a durable per-pack lease across connections
+and processes sharing the same supported database file. Monotonic fencing
+tokens are checked inside each mutation transaction so a stale operation
+cannot commit after takeover. The lease renews during network and journal work;
+SQLite write transactions still provide atomic individual state changes. The transaction callbacks are synchronous and never perform
 network or decoding work while holding the database write lock. Download,
 decode, and digest work must finish before a tile write is committed.
 
@@ -633,9 +635,9 @@ decode, and digest work must finish before a tile write is committed.
 versioned manifest snapshot, status, committed-coordinate checkpoint, and
 update timestamp in the same SQLite database as pack metadata and shared tile
 payloads. Checkpoints are transactionally replaced and acknowledged only after
-commit. The adapter uses schema version 3; databases at schema version 2 are
-upgraded by adding the journal table, while unknown newer schemas and unknown
-journal format versions fail closed.
+commit. The journal table was introduced in schema version 3; schema version 4 adds
+the durable lease table. Databases at versions 2 and 3 are migrated in order,
+while unknown newer schemas and unknown journal format versions fail closed.
 
 On restart, `GlobeOfflineTilePackManager` reads a matching non-terminal
 journal but reconciles every planned tile against the actual pack store and
