@@ -120,6 +120,34 @@ void main() {
           ['provider-a/2/3/2']);
     });
 
+
+    test('shared offline-pack adapter restores manifest and tile after reopen',
+        () async {
+      final original = manifest();
+      const coordinate = GlobeTileCoordinate(zoom: 2, x: 3, y: 2);
+      final bytes = Uint8List.fromList([7, 8, 9, 10]);
+      final packs = GlobeSharedPayloadOfflineTilePackStore(
+        metadata: metadata,
+        payloads: payloads,
+      );
+      await packs.saveManifest(original);
+      await packs.writeTile('city-pack', coordinate, bytes);
+      payloads.close();
+
+      payloads = GlobeSqliteTilePayloadStore.open(databasePath);
+      metadata = GlobeSqliteOfflineTilePackMetadataStore(payloads);
+      final restoredPacks = GlobeSharedPayloadOfflineTilePackStore(
+        metadata: metadata,
+        payloads: payloads,
+      );
+
+      expect(await restoredPacks.readManifest('city-pack'), isNotNull);
+      expect(await restoredPacks.readTile('city-pack', coordinate), bytes);
+      await restoredPacks.deletePack('city-pack');
+      expect(await restoredPacks.readManifest('city-pack'), isNull);
+      expect(await payloads.listPayloadKeys('offline-pack:city-pack'), isEmpty);
+    });
+
     test('uses schema version 2 and rejects unsupported future versions',
         () async {
       expect(
