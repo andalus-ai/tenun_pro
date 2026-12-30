@@ -128,9 +128,7 @@ class GlobeSqliteTilePayloadStore
       _transaction(() {
         database.execute('''
           CREATE TABLE IF NOT EXISTS globe_offline_tile_pack_leases (
-            pack_id TEXT NOT NULL PRIMARY KEY
-              REFERENCES globe_offline_tile_pack_manifests(pack_id)
-              ON DELETE CASCADE,
+            pack_id TEXT NOT NULL PRIMARY KEY,
             lease_token TEXT,
             fencing_token INTEGER NOT NULL DEFAULT 0 CHECK (fencing_token >= 0),
             expires_at_ms INTEGER NOT NULL DEFAULT 0,
