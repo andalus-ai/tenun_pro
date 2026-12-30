@@ -20,6 +20,11 @@
 - Prefer `GlobeSqliteOfflineTilePackStore` for pack-level atomic manifest replacement, stale-reference cleanup, and deletion.
 - Keep transaction callbacks synchronous; never await while holding the SQLite write transaction.
 - Preserve shared payloads until the final owner reference is released.
+- Persist offline-pack acquisition journals in the same SQLite database.
+- Keep journal records versioned and validate the embedded manifest, status,
+  timestamps, and checkpoint coordinates on read.
+- Delete journal metadata, manifest metadata, and pack-owned references in
+  one transaction.
 - Preserve crash consistency through SQLite transactions and documented
   durability settings.
 

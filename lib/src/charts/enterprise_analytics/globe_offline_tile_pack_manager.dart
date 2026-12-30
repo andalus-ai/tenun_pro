@@ -210,38 +210,6 @@ class GlobeOfflineTilePackManager {
     GlobeOfflineTilePackRequestPolicy Function(String sourceId)? requestPolicy,
     required GlobeOfflineTilePackRetryBackoff retryBackoff,
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
-  }) {
-    final candidate = store;
-    if (candidate is GlobeOfflineTilePackOperationCoordinator) {
-      return candidate.runExclusive(
-        manifest.packId,
-        () => _downloadUnlocked(
-          manifest: manifest,
-          maxConcurrentDownloads: maxConcurrentDownloads,
-          maxRetries: maxRetries,
-          maxBytes: maxBytes,
-          cancellation: cancellation,
-          onProgress: onProgress,
-        ),
-      );
-    }
-    return _downloadUnlocked(
-      manifest: manifest,
-      maxConcurrentDownloads: maxConcurrentDownloads,
-      maxRetries: maxRetries,
-      maxBytes: maxBytes,
-      cancellation: cancellation,
-      onProgress: onProgress,
-    );
-  }
-
-  Future<GlobeOfflineTilePackDownloadResult> _downloadUnlocked({
-    required GlobeOfflineTilePackManifest manifest,
-    int maxConcurrentDownloads = 4,
-    int maxRetries = 2,
-    int? maxBytes,
-    GlobeOfflineTilePackCancellation? cancellation,
-    void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) async {
     if (maxConcurrentDownloads <= 0) {
       throw ArgumentError.value(

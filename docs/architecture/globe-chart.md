@@ -624,3 +624,27 @@ instance; SQLite write transactions provide cross-connection/process
 serialization. The transaction callbacks are synchronous and never perform
 network or decoding work while holding the database write lock. Download,
 decode, and digest work must finish before a tile write is committed.
+
+
+### Durable SQLite offline-pack journal
+
+`GlobeSqliteOfflineTilePackStore` implements the optional
+`GlobeOfflineTilePackJournalStore` capability. It persists the journal's
+versioned manifest snapshot, status, committed-coordinate checkpoint, and
+update timestamp in the same SQLite database as pack metadata and shared tile
+payloads. Checkpoints are transactionally replaced and acknowledged only after
+commit. The adapter uses schema version 3; databases at schema version 2 are
+upgraded by adding the journal table, while unknown newer schemas and unknown
+journal format versions fail closed.
+
+On restart, `GlobeOfflineTilePackManager` reads a matching non-terminal
+journal but reconciles every planned tile against the actual pack store and
+verifies declared digests before reuse. A journal checkpoint is advisory, not
+proof of payload durability. This repairs a crash after a tile payload commit
+but before its journal checkpoint. A changed plan starts a fresh journal.
+
+Pack deletion removes journal, manifest, and pack-owned payload references in
+one SQLite transaction. If any part fails, the entire deletion rolls back.
+The journal remains a local persistence capability; it does not implement an
+OS background scheduler or guarantee execution while the application is
+suspended.

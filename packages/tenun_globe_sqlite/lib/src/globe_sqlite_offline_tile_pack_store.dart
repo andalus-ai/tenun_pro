@@ -20,7 +20,8 @@ class GlobeSqliteOfflineTilePackStore
         GlobeOfflineTilePackAtomicWriter,
         GlobeOfflineTilePackOperationCoordinator,
         GlobeOfflineTilePackTileReconciler,
-        GlobeTransactionalOfflineTilePackStore {
+        GlobeTransactionalOfflineTilePackStore,
+        GlobeOfflineTilePackJournalStore {
   GlobeSqliteOfflineTilePackStore(this.payloadStore)
       : metadataStore = GlobeSqliteOfflineTilePackMetadataStore(payloadStore);
 
@@ -247,9 +248,136 @@ class GlobeSqliteOfflineTilePackStore
   @override
   Future<void> deletePack(String packId) => deletePackAtomically(packId);
 
+
+  static Map<String, Object?> _encodeJournal(
+    GlobeOfflineTilePackJournal journal,
+  ) =>
+      <String, Object?>{
+        'formatVersion': 1,
+        'manifest': GlobeSqliteOfflineTilePackMetadataStore.encodeManifest(
+          journal.manifest,
+        ),
+        'status': journal.status.name,
+        'committedTiles': journal.committedTiles
+            .map((tile) => <String, Object?>{
+                  'zoom': tile.zoom,
+                  'x': tile.x,
+                  'y': tile.y,
+                })
+            .toList(growable: false),
+        'updatedAt': journal.updatedAt.toUtc().toIso8601String(),
+      };
+
+  static GlobeOfflineTilePackJournal _decodeJournal(
+    String encoded, {
+    required String expectedPackId,
+  }) {
+    final decoded = jsonDecode(encoded);
+    if (decoded is! Map<String, dynamic> || decoded['formatVersion'] != 1) {
+      throw const FormatException('Unsupported offline tile-pack journal.');
+    }
+    final rawManifest = decoded['manifest'];
+    final rawTiles = decoded['committedTiles'];
+    if (rawManifest is! Map<String, dynamic> || rawTiles is! List) {
+      throw const FormatException('Malformed offline tile-pack journal.');
+    }
+    final manifest = GlobeSqliteOfflineTilePackMetadataStore.decodeManifest(
+      jsonEncode(rawManifest),
+    );
+    if (manifest.packId != expectedPackId) {
+      throw const FormatException('Journal key does not match stored pack id.');
+    }
+    final rawStatus = decoded['status'];
+    final status = GlobeOfflineTilePackJournalStatus.values
+        .where((candidate) => candidate.name == rawStatus)
+        .toList(growable: false);
+    if (status.length != 1) {
+      throw const FormatException('Unknown offline tile-pack journal status.');
+    }
+    final committedTiles = rawTiles.map((raw) {
+      if (raw is! Map<String, dynamic> ||
+          raw['zoom'] is! int ||
+          raw['x'] is! int ||
+          raw['y'] is! int) {
+        throw const FormatException('Malformed journal tile checkpoint.');
+      }
+      return GlobeTileCoordinate(
+        zoom: raw['zoom'] as int,
+        x: raw['x'] as int,
+        y: raw['y'] as int,
+      );
+    }).toList(growable: false);
+    final updatedAt = decoded['updatedAt'];
+    if (updatedAt is! String) {
+      throw const FormatException('Invalid journal update timestamp.');
+    }
+    return GlobeOfflineTilePackJournal(
+      manifest: manifest,
+      status: status.single,
+      committedTiles: committedTiles,
+      updatedAt: DateTime.parse(updatedAt),
+    );
+  }
+
+  @override
+  Future<GlobeOfflineTilePackJournal?> readJournal(String packId) async {
+    final rows = _database.select(
+      'SELECT journal_json FROM globe_offline_tile_pack_journals '
+      'WHERE pack_id = ?',
+      [packId],
+    );
+    if (rows.isEmpty) return null;
+    return _decodeJournal(
+      rows.single['journal_json'] as String,
+      expectedPackId: packId,
+    );
+  }
+
+  @override
+  Future<void> writeJournal(GlobeOfflineTilePackJournal journal) async {
+    final encoded = jsonEncode(_encodeJournal(journal));
+    payloadStore.runInTransaction((database) {
+      final rows = database.select(
+        'SELECT manifest_json FROM globe_offline_tile_pack_manifests '
+        'WHERE pack_id = ?',
+        [journal.manifest.packId],
+      );
+      if (rows.isEmpty) {
+        throw StateError(
+          'Cannot journal an offline tile pack before its manifest is saved.',
+        );
+      }
+      final persistedManifest =
+          GlobeSqliteOfflineTilePackMetadataStore.decodeManifest(
+        rows.single['manifest_json'] as String,
+      );
+      if (!persistedManifest.matches(journal.manifest)) {
+        throw StateError(
+          'Journal plan does not match the persisted offline tile-pack manifest.',
+        );
+      }
+      database.execute('''
+        INSERT INTO globe_offline_tile_pack_journals
+          (pack_id, journal_json, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(pack_id) DO UPDATE SET
+          journal_json = excluded.journal_json,
+          updated_at = excluded.updated_at
+      ''', [
+        journal.manifest.packId,
+        encoded,
+        journal.updatedAt.toUtc().toIso8601String(),
+      ]);
+    });
+  }
+
   @override
   Future<void> deletePackAtomically(String packId) async {
     payloadStore.runInTransaction((database) {
+      database.execute(
+        'DELETE FROM globe_offline_tile_pack_journals WHERE pack_id = ?',
+        [packId],
+      );
       database.execute(
         'DELETE FROM globe_offline_tile_pack_manifests WHERE pack_id = ?',
         [packId],

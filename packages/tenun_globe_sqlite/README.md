@@ -7,7 +7,8 @@ SQLite persistence adapter for shared globe tile payload contracts in
 
 Implements `GlobeSharedTilePayloadStore`,
 `GlobeSharedTilePayloadMaintenanceStore`, `GlobeOfflineTilePackMetadataStore`,
-and `GlobeTransactionalOfflineTilePackStore`. It is a separate Dart package
+and `GlobeTransactionalOfflineTilePackStore`, and
+`GlobeOfflineTilePackJournalStore`. It is a separate Dart package
 inside this repository; the root `tenun_pro` package does not depend on it.
 
 ## Installation
@@ -46,6 +47,28 @@ write the encoded payload/reference in one transaction. Shared payloads are
 reclaimed only when the final owner reference is removed. The adapter also
 provides in-process FIFO pack coordination; SQLite serializes write
 transactions across connections/processes.
+
+### Durable acquisition journal and restart recovery
+
+The transactional pack adapter also implements
+`GlobeOfflineTilePackJournalStore`. Journal checkpoints are stored in the
+same SQLite database and are durably replaced before `writeJournal` returns.
+Each record contains the versioned manifest snapshot, operation status,
+committed tile coordinates, and UTC update time.
+
+The downloader writes an in-progress checkpoint before acquisition, after
+each committed tile, and a terminal status when the operation finishes.
+After an unclean process stop, reopen the same database and pass the same
+`GlobeSqliteOfflineTilePackStore` to `GlobeOfflineTilePackManager`. The
+manager reconciles the journal with actual stored payloads; journal coordinates
+are never treated as proof that bytes exist. If a tile commit succeeded just
+before a crash but its checkpoint did not, the next run discovers and reuses
+the committed payload. A changed plan replaces the stale checkpoint.
+
+Pack deletion removes journal metadata, manifest metadata, and pack-owned
+payload references in one SQLite transaction. A failed transaction rolls all
+three back. The journal table is schema version 3; unknown journal format
+versions and newer database schema versions fail closed.
 
 The lower-level `GlobeSqliteOfflineTilePackMetadataStore` remains available
 when callers intentionally compose metadata and payload SPIs themselves, but
