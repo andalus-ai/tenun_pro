@@ -144,7 +144,7 @@ class GlobeSqliteOfflineTilePackStore
     final json = GlobeSqliteOfflineTilePackMetadataStore.encodeManifest(
       manifest,
     );
-    final encoded = jsonEncodeManifest(json);
+    final encoded = jsonEncode(json);
     final owner = _owner(manifest.packId);
     final retainedKeys = manifest.tiles
         .map((tile) => _payloadKey(manifest.sourceId, tile))
