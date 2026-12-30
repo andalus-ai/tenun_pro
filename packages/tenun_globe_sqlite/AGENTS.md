@@ -16,7 +16,10 @@
 - Never delete based only on a stale audit result.
 - Version schema changes and fail closed on a newer unknown schema.
 - Keep manifest serialization format-versioned and validate decoded manifests.
-- Keep manifest metadata and shared tile bytes in the same database when composing the offline-pack adapter; do not claim a whole-pack transaction unless all records commit atomically.
+- Keep manifest metadata and shared tile bytes in the same database when composing the offline-pack adapter.
+- Prefer `GlobeSqliteOfflineTilePackStore` for pack-level atomic manifest replacement, stale-reference cleanup, and deletion.
+- Keep transaction callbacks synchronous; never await while holding the SQLite write transaction.
+- Preserve shared payloads until the final owner reference is released.
 - Preserve crash consistency through SQLite transactions and documented
   durability settings.
 
