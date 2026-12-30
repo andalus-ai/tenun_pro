@@ -103,7 +103,7 @@ class GlobeSqliteTilePayloadStore
           CREATE INDEX IF NOT EXISTS idx_globe_pack_manifests_created
           ON globe_offline_tile_pack_manifests(created_at, pack_id)
         ''');
-        database.execute('PRAGMA user_version = $schemaVersion');
+        database.execute('PRAGMA user_version = 2');
       });
     }
     if (version < 3) {
