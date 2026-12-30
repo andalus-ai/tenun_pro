@@ -383,6 +383,11 @@ class GlobeSqliteOfflineTilePackStore
   }
 
   @override
+  /// Runs [operation] under a renewable, cross-connection pack lease.
+  ///
+  /// A monotonically increasing fencing token prevents a worker whose lease
+  /// expired from committing mutations after a newer owner takes over.
+  @override
   Future<T> runExclusive<T>(
     String packId,
     Future<T> Function() operation,
@@ -541,7 +546,6 @@ class GlobeSqliteOfflineTilePackStore
 
   @override
   Future<void> deletePack(String packId) => deletePackAtomically(packId);
-
 
   static Map<String, Object?> _encodeJournal(
     GlobeOfflineTilePackJournal journal,
@@ -711,32 +715,32 @@ class GlobeSqliteOfflineTilePackStore
       );
     }
     return payloadStore.runInTransaction((database) {
-        _assertLease(database, packId);
-        final manifest = _manifestInTransaction(database, packId);
-        final retained = retainedTiles
-            .map((tile) => _payloadKey(manifest.sourceId, tile))
-            .toSet();
-        final existing = database.select(
-          'SELECT payload_key FROM globe_tile_payload_owners WHERE owner_id = ?',
-          [_owner(packId)],
-        ).map((row) => row['payload_key'] as String).toList(growable: false);
-        var removed = 0;
-        for (final key in existing) {
-          if (retained.contains(key)) continue;
-          database.execute(
-            'DELETE FROM globe_tile_payload_owners '
-            'WHERE owner_id = ? AND payload_key = ?',
-            [_owner(packId), key],
-          );
-          if (database.updatedRows == 1) removed++;
-          database.execute('''
-            DELETE FROM globe_tile_payloads
-            WHERE payload_key = ? AND NOT EXISTS (
-              SELECT 1 FROM globe_tile_payload_owners WHERE payload_key = ?
-            )
-          ''', [key, key]);
-        }
-        return removed;
-      });
+      _assertLease(database, packId);
+      final manifest = _manifestInTransaction(database, packId);
+      final retained = retainedTiles
+          .map((tile) => _payloadKey(manifest.sourceId, tile))
+          .toSet();
+      final existing = database.select(
+        'SELECT payload_key FROM globe_tile_payload_owners WHERE owner_id = ?',
+        [_owner(packId)],
+      ).map((row) => row['payload_key'] as String).toList(growable: false);
+      var removed = 0;
+      for (final key in existing) {
+        if (retained.contains(key)) continue;
+        database.execute(
+          'DELETE FROM globe_tile_payload_owners '
+          'WHERE owner_id = ? AND payload_key = ?',
+          [_owner(packId), key],
+        );
+        if (database.updatedRows == 1) removed++;
+        database.execute('''
+          DELETE FROM globe_tile_payloads
+          WHERE payload_key = ? AND NOT EXISTS (
+            SELECT 1 FROM globe_tile_payload_owners WHERE payload_key = ?
+          )
+        ''', [key, key]);
+      }
+      return removed;
+    });
   }
 }
