@@ -205,6 +205,10 @@ class GlobeOfflineTilePackManager {
     int maxRetries = 2,
     int? maxBytes,
     GlobeOfflineTilePackCancellation? cancellation,
+    GlobeOfflineTilePackDownloadControl? control,
+    int Function(GlobeTileCoordinate tile)? priority,
+    GlobeOfflineTilePackRequestPolicy Function(String sourceId)? requestPolicy,
+    required GlobeOfflineTilePackRetryBackoff retryBackoff,
     void Function(GlobeOfflineTilePackProgress progress)? onProgress,
   }) async {
     if (maxConcurrentDownloads <= 0) {
