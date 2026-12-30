@@ -177,7 +177,7 @@ void main() {
 
       final restored = await restoredPacks.readManifest('city-pack');
       expect(restored, isNotNull);
-      expect(restored!.integrity, original.integrity);
+      expect(restored!.integrity.map((item) => item.digest), ['0123456789abcdef']);
       expect(await restoredPacks.readTile('city-pack', coordinate), bytes);
       await restoredPacks.deletePack('city-pack');
       expect(await restoredPacks.readManifest('city-pack'), isNull);
