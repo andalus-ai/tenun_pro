@@ -94,6 +94,18 @@ void main() {
       expect(packsA.inspectLease('leased-pack').isHeld, isFalse);
     });
 
+    test('same-pack nested coordination reuses the current lease', () async {
+      var callbackCount = 0;
+      await packsA.runExclusive('nested-pack', () async {
+        callbackCount++;
+        await packsA.runExclusive('nested-pack', () async {
+          callbackCount++;
+        });
+      });
+      expect(callbackCount, 2);
+      expect(packsA.inspectLease('nested-pack').fencingToken, 1);
+    });
+
     test('renews the lease while a long-running operation is active',
         () async {
       final entered = Completer<void>();
