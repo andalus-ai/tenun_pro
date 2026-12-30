@@ -291,5 +291,3 @@ class GlobeSqliteOfflineTilePackStore
         return removed;
       });
 }
-
-String jsonEncodeManifest(Map<String, Object?> value) => jsonEncode(value);
