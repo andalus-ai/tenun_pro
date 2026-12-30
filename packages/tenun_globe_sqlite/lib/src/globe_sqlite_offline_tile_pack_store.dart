@@ -273,7 +273,7 @@ class GlobeSqliteOfflineTilePackStore
 
     var leaseLost = false;
     var renewing = false;
-    final context = acquiredContext;
+    final context = acquiredContext!;
     final timer = Timer.periodic(leaseRenewalInterval, (_) {
       if (renewing || leaseLost) return;
       renewing = true;
@@ -410,6 +410,15 @@ class GlobeSqliteOfflineTilePackStore
   Future<void> replaceManifestAtomically(
     GlobeOfflineTilePackManifest manifest,
   ) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != manifest.packId) {
+      await runExclusive(
+        manifest.packId,
+        () => replaceManifestAtomically(manifest),
+      );
+      return;
+    }
     final json = GlobeSqliteOfflineTilePackMetadataStore.encodeManifest(
       manifest,
     );
@@ -475,6 +484,15 @@ class GlobeSqliteOfflineTilePackStore
     GlobeTileCoordinate coordinate,
     Uint8List bytes,
   ) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != packId) {
+      await runExclusive(
+        packId,
+        () => writeTileAtomically(packId, coordinate, bytes),
+      );
+      return;
+    }
     payloadStore.runInTransaction((database) {
       _assertLease(database, packId);
       final manifest = _manifestInTransaction(database, packId);
@@ -605,6 +623,15 @@ class GlobeSqliteOfflineTilePackStore
 
   @override
   Future<void> writeJournal(GlobeOfflineTilePackJournal journal) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != journal.manifest.packId) {
+      await runExclusive(
+        journal.manifest.packId,
+        () => writeJournal(journal),
+      );
+      return;
+    }
     final encoded = jsonEncode(_encodeJournal(journal));
     payloadStore.runInTransaction((database) {
       _assertLease(database, journal.manifest.packId);
@@ -644,6 +671,12 @@ class GlobeSqliteOfflineTilePackStore
 
   @override
   Future<void> deletePackAtomically(String packId) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != packId) {
+      await runExclusive(packId, () => deletePackAtomically(packId));
+      return;
+    }
     payloadStore.runInTransaction((database) {
       _assertLease(database, packId);
       database.execute(
@@ -662,8 +695,16 @@ class GlobeSqliteOfflineTilePackStore
   Future<int> removeUnreferencedTiles(
     String packId,
     Set<GlobeTileCoordinate> retainedTiles,
-  ) async =>
-      payloadStore.runInTransaction((database) {
+  ) async {
+    final leaseContext = Zone.current[_leaseZoneKey];
+    if (leaseContext is! _GlobeSqlitePackLeaseContext ||
+        leaseContext.packId != packId) {
+      return runExclusive(
+        packId,
+        () => removeUnreferencedTiles(packId, retainedTiles),
+      );
+    }
+    return payloadStore.runInTransaction((database) {
         _assertLease(database, packId);
         final manifest = _manifestInTransaction(database, packId);
         final retained = retainedTiles
@@ -691,4 +732,5 @@ class GlobeSqliteOfflineTilePackStore
         }
         return removed;
       });
+  }
 }
