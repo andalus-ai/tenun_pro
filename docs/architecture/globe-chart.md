@@ -602,3 +602,25 @@ transactionally compatible, and should make collection resumable and
 idempotent across process interruption. The optional maximum payload count
 bounds each maintenance pass.
 
+### Transactional SQLite offline-pack lifecycle
+
+The SQLite adapter offers two composition levels. Use
+`GlobeSqliteOfflineTilePackMetadataStore` when manifest metadata is deliberately
+managed separately from the shared payload store. For crash-consistent pack
+lifecycle operations, prefer `GlobeSqliteOfflineTilePackStore`, which
+implements the optional `GlobeTransactionalOfflineTilePackStore` capability.
+
+The transactional adapter commits manifest replacement and removal of stale
+pack-owned references together. A reference is retained only if both its
+source identity and canonical XYZ coordinate remain in the new manifest.
+Pack deletion removes the manifest and releases all references owned by that
+pack in one transaction. A tile write checks membership in the current
+manifest and stores the payload plus owner reference in one transaction.
+Physical bytes shared with another cache or pack owner are reclaimed only
+after the final owner reference is removed.
+
+The pack operation coordinator serializes callers sharing one adapter
+instance; SQLite write transactions provide cross-connection/process
+serialization. The transaction callbacks are synchronous and never perform
+network or decoding work while holding the database write lock. Download,
+decode, and digest work must finish before a tile write is committed.
