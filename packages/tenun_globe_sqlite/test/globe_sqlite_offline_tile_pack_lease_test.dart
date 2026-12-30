@@ -186,6 +186,22 @@ void main() {
       expect(released.fencingToken, 1);
     });
 
+    test('pack id reuse never resets its fencing generation', () async {
+      await packsA.saveManifest(manifest());
+      final beforeDelete = packsA.inspectLease('leased-pack').fencingToken;
+
+      await packsA.deletePack('leased-pack');
+      final afterDelete = packsB.inspectLease('leased-pack').fencingToken;
+      expect(afterDelete, greaterThan(beforeDelete));
+      expect(packsB.inspectLease('leased-pack').isHeld, isFalse);
+
+      await packsB.saveManifest(manifest());
+      expect(
+        packsB.inspectLease('leased-pack').fencingToken,
+        greaterThan(afterDelete),
+      );
+    });
+
     test('rejects invalid lease timing configuration', () {
       expect(
         () => GlobeSqliteOfflineTilePackStore(
