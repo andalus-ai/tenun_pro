@@ -18,7 +18,9 @@ class GlobeSqliteOfflineTilePackMetadataStore
 
   Database get _database => payloadStore.database;
 
-  static Map<String, Object?> encodeManifest(GlobeOfflineTilePackManifest manifest) =>
+  static Map<String, Object?> encodeManifest(
+    GlobeOfflineTilePackManifest manifest,
+  ) =>
       <String, Object?>{
         'formatVersion': 1,
         'packId': manifest.packId,
