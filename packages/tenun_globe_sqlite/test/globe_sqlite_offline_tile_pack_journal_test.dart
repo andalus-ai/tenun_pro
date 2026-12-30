@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tenun_pro/tenun_pro.dart';
@@ -61,7 +62,7 @@ void main() {
     test('persists a complete checkpoint across database reopen', () async {
       final plan = manifest();
       await packs.saveManifest(plan);
-      await packs.writeTile('journal-pack', tile, [1, 2, 3]);
+      await packs.writeTile('journal-pack', tile, Uint8List.fromList([1, 2, 3]));
       await packs.writeJournal(journal(forManifest: plan));
 
       payloads.close();
@@ -82,7 +83,7 @@ void main() {
     test('atomically deletes the journal with the pack', () async {
       final plan = manifest();
       await packs.saveManifest(plan);
-      await packs.writeTile('journal-pack', tile, [4, 5, 6]);
+      await packs.writeTile('journal-pack', tile, Uint8List.fromList([4, 5, 6]));
       await packs.writeJournal(journal(forManifest: plan));
 
       await packs.deletePack('journal-pack');
@@ -95,7 +96,7 @@ void main() {
     test('rolls back journal deletion when pack owner cleanup fails', () async {
       final plan = manifest();
       await packs.saveManifest(plan);
-      await packs.writeTile('journal-pack', tile, [7, 8, 9]);
+      await packs.writeTile('journal-pack', tile, Uint8List.fromList([7, 8, 9]));
       await packs.writeJournal(journal(forManifest: plan));
       payloads.database.execute('''
         CREATE TRIGGER reject_journal_pack_owner_delete
